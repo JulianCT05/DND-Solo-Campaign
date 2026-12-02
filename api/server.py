@@ -93,3 +93,7 @@ def save_game(session_id: str):
 @app.post("/games/{session_id}/load")
 def load_game(session_id: str):
     return _call(service.load, session_id)
+
+from .dm_routes import router as dm_router
+
+app.include_router(dm_router)
