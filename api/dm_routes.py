@@ -82,3 +82,4 @@ def handle_message(session_id: str, body: SendMessage):
             "state": state,
             "new_events": _new_events(before, state),
         }
+    
