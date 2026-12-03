@@ -8,30 +8,31 @@ async function request(path, options = {}) {
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     });
   } catch {
-    throw new Error(`Cannot reach the Python server at ${BASE}. Run: python3 -m uvicorn api.server:app --reload`);
+    throw new Error(`Cannot reach Python at ${BASE}. Start FastAPI in another terminal.`);
   }
-  const body = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = body.detail;
-    throw new Error(typeof detail === 'string' ? detail : detail?.message || JSON.stringify(detail || body) || `HTTP ${response.status}`);
+    throw new Error(typeof data.detail === 'string' ? data.detail : data.detail?.message || `HTTP ${response.status}`);
   }
-  return body;
+  return data;
 }
 
-const sessionPath = (id) => `/games/${encodeURIComponent(id)}`;
+const dmPath = id => `/dm/games/${encodeURIComponent(id)}`;
 export const api = {
-  health: () => request('/health'),
   characters: () => request('/characters'),
-  rooms: () => request('/rooms'),
-  saves: () => request('/games'),
-  start: (character, room_id) => request('/games', { method: 'POST', body: JSON.stringify({ character, room_id }) }),
-  state: (id) => request(sessionPath(id)),
-  action: (id, payload) => request(`${sessionPath(id)}/actions`, { method: 'POST', body: JSON.stringify(payload) }),
-  reachable: (id, actorId) => request(`${sessionPath(id)}/reachable?actor_id=${encodeURIComponent(actorId)}`),
-  save: (id) => request(`${sessionPath(id)}/save`, { method: 'POST' }),
-  load: (id) => request(`${sessionPath(id)}/load`, { method: 'POST' }),
+  sheet: ref => request(`/characters/${encodeURIComponent(ref)}`),
+  dmStart: (character, seed) => request('/dm/games', {
+    method: 'POST',
+    body: JSON.stringify({ character, ...(seed === '' || seed == null ? {} : { seed: Number(seed) }) }),
+  }),
+  dmState: id => request(dmPath(id)),
+  dmReachable: (id, actorId) => request(`${dmPath(id)}/reachable?actor_id=${encodeURIComponent(actorId)}`),
+  dmAct: (id, actions) => request(`${dmPath(id)}/act`, {
+    method: 'POST',
+    body: JSON.stringify({ actions }),
+  }),
+  dmMessage: (id, text) => request(`${dmPath(id)}/message`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  }),
 };
-
-export function actionRequest(actorId, actions, rawText = '') {
-  return { schema_version: '1.0.0', actor_id: actorId, raw_text: rawText, confidence: 1, actions };
-}

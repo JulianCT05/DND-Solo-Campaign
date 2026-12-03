@@ -25,11 +25,12 @@ import re
 from pathlib import Path
 
 from .client import LLMError, extract_json
-from .config import load_prompt
+from .config import find_file, load_prompt
+from .look import example_for, npc_name
 from .context import (by_id, creatures, distance_ft, fled, load_data, parser_context,
                       player, slug)
 
-SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "action_event.schema.json"
+SCHEMA_PATH = find_file("schemas/action_event.schema.json")
 SCHEMA_VERSION = "1.0.0"
 LOW_CONFIDENCE = 0.35
 
@@ -41,7 +42,7 @@ ALLOWED_KEYS = {
     "use_item": {"type", "item", "target_id"},
     "interact": {"type", "object_id", "verb"},
     "check": {"type", "ability", "skill", "target_id", "intent"},
-    "talk": {"type", "target_id", "text", "tone"},
+    "talk": {"type", "target_id", "text", "tone", "topic_id"},
     "rest": {"type", "kind"},
     "end_turn": {"type"},
     "rules_question": {"type", "question"},
@@ -116,7 +117,7 @@ def resolve_creature(state, ref, prefer=None):
 
 
 def resolve_object(state, ref):
-    feats = state.get("map", {}).get("features", []) or []
+    feats = [f for f in state.get("map", {}).get("features", []) or [] if f.get("state") != "hidden"]
     if any(f["id"] == ref for f in feats):
         return ref
     want = _words(str(ref).replace("_", " ")) - {"the", "a", "an"}
@@ -126,6 +127,25 @@ def resolve_object(state, ref):
     if not hits:
         raise Clarify(f"There's no \"{ref}\" here that I can see.")
     raise Clarify("Which one: " + " or ".join(f["id"].replace("_", " ") for f in hits) + "?")
+
+
+def talk_target(state, ref):
+    """Who the player is talking to: an NPC in the room first, else a creature."""
+    npcs = [f["id"] for f in state.get("map", {}).get("features", []) or []
+            if f.get("kind") == "npc" and f.get("state") != "hidden"]
+    if ref in npcs or (npcs and not ref):
+        return ref or npcs[0]
+    if not ref:
+        return None
+    for n in npcs:
+        if _words(ref) & (_words(n.replace("_", " ")) | _words(npc_name(state, n) or "")) - {"1"}:
+            return n
+    try:
+        return resolve_creature(state, ref)
+    except Clarify:
+        if len(npcs) == 1:
+            return npcs[0]
+        raise
 
 
 def resolve_weapon(state, actor, name):
@@ -174,7 +194,8 @@ def resolve_item(state, actor, name):
 
 # ====================================================================== geometry
 def _blocked_cells(state, mover_id):
-    out = set()
+    out = {(f["position"]["x"], f["position"]["y"]) for f in state.get("map", {}).get("features", []) or []
+           if f.get("kind") == "npc" and f.get("state") != "hidden"}
     for c in creatures(state):
         if c["id"] != mover_id and c.get("alive", True) and not fled(c):
             out.add((c["position"]["x"], c["position"]["y"]))
@@ -316,8 +337,9 @@ def normalize_actions(raw_actions, state, actor, reachable=None):
             a["text"] = str(a.get("text") or "").strip()
             if not a["text"]:
                 raise Clarify("What do you say?")
-            if a.get("target_id"):
-                a["target_id"] = resolve_creature(state, a["target_id"])
+            a["target_id"] = talk_target(state, a.get("target_id"))
+            if not isinstance(a.get("topic_id"), str):
+                a.pop("topic_id", None)
             if a.get("tone") not in TONES:
                 a.pop("tone", None)
         elif t == "rest":
@@ -326,6 +348,15 @@ def normalize_actions(raw_actions, state, actor, reachable=None):
             a["question"] = str(a.get("question") or "").strip() or "?"
         elif t in SIMPLE and a.get("target_id"):
             a["target_id"] = resolve_creature(state, a["target_id"])
+
+        # exploring: walk over to the thing first, so the player doesn't have to say so
+        spot = a.get("object_id") if t == "interact" else a.get("target_id") if t in ("check", "talk") else None
+        f = next((x for x in state.get("map", {}).get("features", []) or [] if x["id"] == spot), None)
+        if f and state.get("mode") != "combat" and not any(x["type"] == "move" for x in out) \
+                and distance_ft(actor["position"], f["position"]) > 5:
+            if callable(reachable):
+                reachable = reachable()
+            out.append({"type": "move", "to": cell_near(state, actor, f["position"], reachable)})
 
         clean = {k: v for k, v in a.items() if k in ALLOWED_KEYS[t] and v not in (None, [], "")}
         out.append(clean)
@@ -372,6 +403,7 @@ class Parser:
         self.max_tokens = max_tokens
         self.system = load_prompt("parser_system")
         self.fallback = KeywordParser()
+        self.flavor = False       # the last text had no game effect: the storyteller answers it
         self.last_source = None   # "llm", "llm_repaired", "keyword", "empty"
 
     def parse(self, text, state, actor_id=None, reachable=None):
@@ -379,6 +411,7 @@ class Parser:
         if me is None:
             raise ValueError("No player character in the game state.")
         text = (text or "").strip()
+        self.flavor = False
         if not text:
             self.last_source = "empty"
             return make_request(me["id"], "", [], 0.0, "What do you do?")
@@ -415,6 +448,9 @@ class Parser:
             conf = float(conf)
         except (TypeError, ValueError):
             conf = 0.5
+        if obj.get("flavor") is True and not obj.get("actions"):
+            self.flavor = True
+            return make_request(me["id"], text, [], conf, "What do you do?"), []
         question = obj.get("clarification_needed")
         if question:
             return make_request(me["id"], text, [], conf, str(question)), []
@@ -444,13 +480,14 @@ class KeywordParser:
         me = by_id(state).get(actor_id) if actor_id else player(state)
         low = text.lower()
         try:
-            actions = self._actions(low, text, state, me)
+            actions = self._story_actions(low, text, state) or self._actions(low, text, state, me)
             actions = normalize_actions(actions, state, me, reachable)
         except Clarify as c:
             return make_request(me["id"], text, [], 0.3, str(c))
         if not actions:
             return make_request(me["id"], text, [], 0.2,
-                                "I didn't understand that. Try something like \"attack the frog\" or \"move north 10 feet\".")
+                                "I didn't understand that. " + (example_for(state) or
+                                "Try something like \"look around\", \"attack the frog\" or \"move north 10 feet\"."))
         req = make_request(me["id"], text, actions, 0.6)
         return req if not schema_errors(req) else make_request(me["id"], text, [], 0.2, "Could you rephrase that?")
 
@@ -465,6 +502,43 @@ class KeywordParser:
             if c["id"] in low or (key and key & words):
                 hits.append(c)
         return hits
+
+    LOOK = r"\b(look(ing)? (around|about)|perception|listen|survey|scan|what (do|can) (i|we) (see|hear|notice)|" \
+           r"search (the )?(room|area|cellar|basement|inn)|look for (clues|anything|danger|enemies))\b"
+    TALK = r"\b(talk|speak|ask|tell|say|greet|reply|answer|hello|hi|hey|chat)\b"
+    AGREE = r"^\W*(yes|yeah|yep|sure|okay|ok|deal|aye|agreed|gladly|i'?ll|we'?ll|i will|we will|i accept|we accept|let'?s|no)\b"
+    DOWN = r"\b(go|head|enter|climb|walk|descend|move|take|open|use|step)\b.*\b(cellar|basement|trap ?door|stairs?|downstairs|down|below)\b|^\W*descend\b"
+
+    def _story_actions(self, low, text, state):
+        """Plain exploring: look around, talk to an NPC, go down an exit."""
+        if state.get("mode") == "combat":
+            return []
+        feats = [f for f in state.get("map", {}).get("features", []) or [] if f.get("state") != "hidden"]
+        npc = next((f for f in feats if f.get("kind") == "npc"), None)
+        exit_ = next((f for f in feats if f.get("kind") == "exit"), None)
+        # names only, so "approach the innkeeper" walks over and talks
+        named = npc and ("host" in _words(low) or
+                         _words(npc_name(state, npc["id"]) or "") & _words(low))
+        q = re.search(r"[\"“](.+?)[\"”]", text)
+        says = q.group(1) if q else text.strip()
+        if npc and (q or re.search(self.TALK, low) or re.search(self.AGREE, low)):
+            return [{"type": "talk", "target_id": npc["id"], "text": says}]
+        if exit_ and re.search(self.DOWN, low):
+            return [{"type": "interact", "object_id": exit_["id"], "verb": "open"}]
+        if re.search(self.LOOK, low):
+            return [{"type": "check", "ability": "wis", "skill": "perception", "intent": "look around"}]
+        if named and re.search(self.MOVE + r"|\bmeet\b", low):
+            return [{"type": "talk", "target_id": npc["id"], "text": "Hello."}]
+        if named and re.search(r"\b(examine|inspect|look at)\b", low):
+            return [{"type": "interact", "object_id": npc["id"], "verb": "examine"}]
+        if npc and text.strip().endswith("?") and not re.search(r"\b(rules?|how does|am i allowed|can i)\b", low):
+            return [{"type": "talk", "target_id": npc["id"], "text": says}]
+        if re.search(r"\b(search|investigate|check|look at|study)\b", low):
+            hit = [f for f in feats if f.get("kind", "") in _words(low) or f["id"].replace("_", " ") in low]
+            if len(hit) == 1:
+                return [{"type": "check", "ability": "int", "skill": "investigation", "target_id": hit[0]["id"],
+                         "intent": f"examine the {hit[0]['id'].replace('_', ' ')}"}]
+        return []
 
     def _target(self, low, state, me):
         hits = [c for c in self._mentioned(low, state, enemies_only=True)]
@@ -575,7 +649,7 @@ class KeywordParser:
                 acts.append({"type": simple})
         if re.search(r"\bstand up\b|\bget up\b", low):
             acts.append({"type": "stand_up"})
-        if re.search(r"\b(look around|perception|listen)\b", low):
+        if re.search(self.LOOK, low) and not any(a["type"] == "search" for a in acts):
             acts.append({"type": "check", "ability": "wis", "skill": "perception", "intent": "look around"})
         if re.search(r"\b(end( my)? turn|i'?m done|pass)\b", low):
             acts.append({"type": "end_turn"})

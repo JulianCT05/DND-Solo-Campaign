@@ -24,6 +24,7 @@ from pathlib import Path
 RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
+MIN_OUTPUT_TOKENS = 4000
 
 
 class LLMError(Exception):
@@ -109,25 +110,40 @@ class AnthropicClient(LLMClient):
     name = "anthropic"
 
     def complete(self, system, user, model, max_tokens=400, temperature=0.0, json_mode=False):
-        started, attempts = time.time(), 0
+        """Current Claude models reject temperature and a pre-filled answer, so neither is
+        sent; the system prompts ask for JSON. They also think before answering, and that
+        counts toward max_tokens, so the limit needs room for it."""
+        started = time.time()
         headers = {"content-type": "application/json", "x-api-key": self.config.api_key,
                    "anthropic-version": ANTHROPIC_VERSION}
-        messages = [{"role": "user", "content": user}]
-        if json_mode:
-            # Prefill the answer with "{" so the model starts straight in JSON.
-            messages.append({"role": "assistant", "content": "{"})
-        body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
-                "system": system, "messages": messages}
+        body = {"model": model, "max_tokens": max(max_tokens, MIN_OUTPUT_TOKENS), "system": system,
+                "messages": [{"role": "user", "content": user}], "output_config": {"effort": "low"}}
         try:
             out, attempts = self._post(ANTHROPIC_URL, headers, body)
         except LLMError:
             self._log(model, started, self.config.max_retries + 1, False)
             raise
-        text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
-        if json_mode:
-            text = "{" + text
-        self._log(model, started, attempts, True, out.get("usage"))
+        text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip()
+        ok = bool(text) and out.get("stop_reason") not in ("refusal", "max_tokens")
+        self._log(model, started, attempts, ok, out.get("usage"))
+        if not ok:
+            raise LLMError(f"the model gave no usable answer (stop_reason: {out.get('stop_reason')})")
         return text
+
+
+class WatchedClient(LLMClient):
+    """Passes calls on and remembers the last error, so the player can be told the AI is down."""
+
+    def __init__(self, inner):
+        super().__init__(getattr(inner, "config", None))
+        self.inner, self.name, self.error = inner, inner.name, None
+
+    def complete(self, *a, **k):
+        try:
+            return self.inner.complete(*a, **k)
+        except LLMError as e:
+            self.error = str(e)
+            raise
 
 
 class OpenAIClient(LLMClient):

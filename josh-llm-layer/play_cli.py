@@ -31,7 +31,7 @@ def main(argv=None):
     ap.add_argument("--http", help="engine API base URL (default: run the engine in-process)")
     ap.add_argument("--character", default="barbarian_orc_berserker",
                     choices=["barbarian_orc_berserker", "cleric_dwarf_life", "ranger_wood_elf_hunter"])
-    ap.add_argument("--room", default="demo_cellar")
+    ap.add_argument("--room", help="play a bare room with no story, e.g. demo_cellar")
     ap.add_argument("--seed", type=int)
     args = ap.parse_args(argv)
 
@@ -40,8 +40,11 @@ def main(argv=None):
     dm = build_dm(engine=engine, config=config)
     print(f"LLM: {config.provider}" + ("" if config.online else " (no API key found: keyword parser + template narration)"))
 
-    state = dm.start(args.character, args.room, args.seed)
+    state = dm.start(args.character, args.room or "demo_cellar", args.seed,
+                     None if args.room else "flooded_cellar")
     print(f"\nGame {state['session_id']} (seed {state.get('rng_seed')})\n{state['summary']['text']}\n")
+    for u in dm.opening():
+        print(f"[{u['title']}] {u['text']}")
     print(status_line(state))
 
     while True:
@@ -56,6 +59,8 @@ def main(argv=None):
             print(status_line(dm.state()))
             continue
         out = dm.handle(text)
+        if err := dm.ai_error():
+            print(f"(AI problem, prewritten text used: {err})")
         if out["question"]:
             print(f"? {out['question']}")
             continue
@@ -66,6 +71,8 @@ def main(argv=None):
                 print(n["text"])
         for line in out["npc_lines"]:
             print(f"{line['line']}" if line["line"].startswith(line["speaker"]) else f"{line['speaker']}: {line['line']}")
+        for u in out["story_updates"]:
+            print(f"[{u['title']}] {u['text']}")
         if out["rules_answer"]:
             print(f"Rules: {out['rules_answer']['answer']}")
         print(status_line(out["state"]))

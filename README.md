@@ -19,6 +19,21 @@ python play_demo.py                # a seeded fight printed as a dice log
 uvicorn api.server:app --reload    # start the API, then open http://127.0.0.1:8000/docs
 ```
 
+## Play in the browser
+
+Use two terminals:
+
+```
+uvicorn api.server:app                        # terminal 1, from this folder
+cd frontend && npm install && npm run dev     # terminal 2, then open the link it prints
+```
+
+For AI storytelling, paste an API key into `josh-llm-layer/.env`, then run
+`python check_ai.py` to test it. Without a key the game uses prewritten text.
+
+The story is `data/stories/flooded_cellar.json`. `engine/story.py` makes the game
+follow it in order. After editing the story, run `python check_story.py`.
+
 ## Layout
 
 ```

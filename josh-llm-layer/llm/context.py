@@ -12,7 +12,12 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from .config import SEARCH_ROOTS
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Where else to look when a file isn't in DATA_DIR: characters.json and
+# enemies.json live in the main repo's data/, spells.json in this folder's data/.
+FALLBACK_DATA_DIRS = [b / "data" for b in SEARCH_ROOTS]
 
 
 def slug(name):
@@ -25,8 +30,8 @@ def load_data(data_dir=str(DATA_DIR)):
     d = Path(data_dir)
 
     def read(name, key):
-        p = d / name
-        if not p.exists():
+        p = next((x / name for x in [d] + FALLBACK_DATA_DIRS if (x / name).exists()), None)
+        if p is None:
             return {}
         return {x["id"]: x for x in json.loads(p.read_text(encoding="utf-8")).get(key, [])}
 
@@ -162,13 +167,21 @@ def parser_context(state, actor_id=None):
         status = "dead" if not c.get("alive", True) else ("fled" if fled(c) else wound_label(c))
         lines.append(f"- {c['id']} \"{c['name']}\" {side}, {status}, at ({c['position']['x']},"
                      f"{c['position']['y']}), {distance_ft(me['position'], c['position'], cell)} ft away")
-    feats = state.get("map", {}).get("features", []) or []
+    feats = [f for f in state.get("map", {}).get("features", []) or [] if f.get("state") != "hidden"]
     if feats:
         lines.append("MAP OBJECTS:")
         for f in feats:
-            lines.append(f"- {f['id']} ({f.get('kind', '?')}, {f.get('state', '?')}) at "
+            lines.append(f"- {f['id']} ({f.get('kind', '?')}, {f.get('state', 'present')}) at "
                          f"({f['position']['x']},{f['position']['y']}), "
                          f"{distance_ft(me['position'], f['position'], cell)} ft away")
+    from .look import npc_name, talk_topics
+    for f in feats:
+        if npc_name(state, f["id"]):
+            lines.append(f"- {f['id']} is a person called {npc_name(state, f['id'])}")
+    topics = talk_topics(state)
+    if topics:
+        lines.append("TALK TOPICS (talk.topic_id):")
+        lines += [f"- {tid}: {prompt} (with {nid})" for nid, tid, prompt in topics]
     m = state.get("map", {})
     lines.append(f"MAP: {m.get('width')}x{m.get('height')} squares of {cell} ft. x grows east, y grows south.")
     return "\n".join(lines)
@@ -184,7 +197,8 @@ def name_of(state, cid, fallback=None):
         return c["name"]
     for f in state.get("map", {}).get("features", []) or []:
         if f["id"] == cid:
-            return f"the {f.get('kind', 'object')}"
+            from .look import npc_name
+            return npc_name(state, cid) or f"the {f.get('kind', 'object')}"
     return fallback or (cid.replace("_", " ") if cid else "someone")
 
 

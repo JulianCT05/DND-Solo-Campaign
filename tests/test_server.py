@@ -51,8 +51,17 @@ def test_http_errors(client):
     assert r.status_code == 422 and r.json()["detail"]["errors"]
 
 
-def test_settings_endpoint(client):
-    sid = client.post("/games", json={"character": "barbarian_orc_berserker"}).json()["session_id"]
-    r = client.put(f"/games/{sid}/settings", json={"auto_opportunity_attacks": False})
-    assert r.status_code == 200 and r.json() == {"auto_opportunity_attacks": False}
-    assert client.put(f"/games/{sid}/settings", json={"auto_opportunity_attacks": "no"}).status_code == 422
+def test_dm_game_route_loads_bundled_llm_layer(client, tmp_path, monkeypatch):
+    import api.service as service_module
+
+    monkeypatch.setenv("LLM_PROVIDER", "offline")
+    monkeypatch.setattr(
+        service_module,
+        "GameService",
+        lambda: GameService(saves_dir=tmp_path),
+    )
+
+    response = client.post("/dm/games", json={"seed": 11})
+
+    assert response.status_code == 201
+    assert response.json()["state"]["session_id"]
