@@ -1,0 +1,122 @@
+{"type": "move", "seq": 0, "actor_id": "barbarian_1", "path": [{"x": 4, "y": 5}, {"x": 4, "y": 4}, {"x": 3, "y": 3}, {"x": 2, "y": 2}, {"x": 3, "y": 1}], "feet_used": 25, "turn": 1}
+{"type": "move", "seq": 1, "actor_id": "cleric_1", "path": [{"x": 4, "y": 5}, {"x": 4, "y": 4}, {"x": 3, "y": 3}], "feet_used": 15, "turn": 1}
+{"type": "move", "seq": 2, "actor_id": "ranger_1", "path": [{"x": 5, "y": 5}, {"x": 4, "y": 4}, {"x": 4, "y": 3}], "feet_used": 15, "turn": 1}
+{"type": "interact", "seq": 3, "actor_id": "barbarian_1", "object_id": "sal_1", "verb": "examine", "result": "success", "turn": 1}
+{"type": "dialogue", "seq": 0, "actor_id": "barbarian_1", "speaker_id": "sal_1", "needs_llm": true, "topic": "Talk to Sal", "turn": 2}
+{"type": "state_change", "seq": 1, "field": "flags.heard_job", "value": true, "turn": 2}
+{"type": "state_change", "seq": 2, "field": "flags.met_sal", "value": true, "turn": 2}
+{"type": "state_change", "seq": 3, "field": "story.beats.b_meet", "value": "complete", "turn": 2}
+{"type": "state_change", "seq": 4, "field": "story.beats.b_talk", "value": "active", "turn": 2}
+{"type": "dialogue", "seq": 0, "actor_id": "barbarian_1", "speaker_id": "sal_1", "needs_llm": true, "topic": "Ill go down", "turn": 3}
+{"type": "state_change", "seq": 1, "field": "flags.accepted_job", "value": true, "turn": 3}
+{"type": "state_change", "seq": 2, "field": "story.beats.b_talk", "value": "complete", "turn": 3}
+{"type": "state_change", "seq": 3, "field": "story.beats.b_descend", "value": "active", "turn": 3}
+{"type": "move", "seq": 0, "actor_id": "barbarian_1", "path": [{"x": 2, "y": 2}, {"x": 3, "y": 3}, {"x": 4, "y": 3}, {"x": 5, "y": 3}, {"x": 6, "y": 3}, {"x": 7, "y": 2}, {"x": 8, "y": 1}, {"x": 9, "y": 1}, {"x": 10, "y": 1}], "feet_used": 45, "turn": 4}
+{"type": "move", "seq": 1, "actor_id": "cleric_1", "path": [{"x": 4, "y": 3}, {"x": 5, "y": 3}, {"x": 6, "y": 3}, {"x": 7, "y": 2}, {"x": 8, "y": 1}], "feet_used": 25, "turn": 4}
+{"type": "move", "seq": 2, "actor_id": "ranger_1", "path": [{"x": 5, "y": 3}, {"x": 6, "y": 3}, {"x": 7, "y": 2}, {"x": 8, "y": 2}], "feet_used": 20, "turn": 4}
+{"type": "ability_check", "seq": 3, "actor_id": "barbarian_1", "target_id": "cellar_trapdoor", "ability": "int", "skill": "investigation", "dc": 10, "roll": {"expr": "1d20-1", "dice": [18], "kept": [18], "mode": "normal", "modifier": -1, "total": 17}, "success": true, "intent": "study the cellar trapdoor", "turn": 4}
+{"type": "interact", "seq": 0, "actor_id": "barbarian_1", "object_id": "cellar_trapdoor", "verb": "open", "result": "success", "turn": 5}
+{"type": "state_change", "seq": 1, "field": "story.beats.b_descend", "value": "complete", "turn": 5}
+{"type": "state_change", "seq": 2, "field": "location.room_id", "value": "demo_cellar", "turn": 5}
+{"type": "state_change", "seq": 3, "field": "story.beats.b_arrival", "value": "active", "turn": 5}
+{"type": "move", "seq": 0, "actor_id": "barbarian_1", "path": [{"x": 1, "y": 5}, {"x": 1, "y": 4}, {"x": 2, "y": 3}], "feet_used": 15, "turn": 6}
+{"type": "move", "seq": 1, "actor_id": "cleric_1", "path": [{"x": 1, "y": 5}], "feet_used": 5, "turn": 6}
+{"type": "move", "seq": 2, "actor_id": "ranger_1", "path": [{"x": 1, "y": 6}, {"x": 2, "y": 5}], "feet_used": 10, "turn": 6}
+{"type": "move", "seq": 0, "actor_id": "barbarian_1", "path": [{"x": 3, "y": 3}, {"x": 4, "y": 3}, {"x": 5, "y": 3}], "feet_used": 15, "turn": 7}
+{"type": "move", "seq": 1, "actor_id": "cleric_1", "path": [{"x": 2, "y": 4}, {"x": 3, "y": 3}], "feet_used": 10, "turn": 7}
+{"type": "move", "seq": 2, "actor_id": "ranger_1", "path": [{"x": 2, "y": 4}, {"x": 3, "y": 3}, {"x": 4, "y": 3}], "feet_used": 15, "turn": 7}
+{"type": "combat_start", "seq": 3, "participants": ["barbarian_1", "cleric_1", "ranger_1", "giant_frog_1", "zombie_1", "knife_1"], "surprised": ["knife_1"], "turn": 7}
+{"type": "initiative", "seq": 4, "actor_id": "barbarian_1", "roll": {"expr": "1d20+2", "dice": [7], "kept": [7], "mode": "normal", "modifier": 2, "total": 9}, "turn": 7}
+{"type": "initiative", "seq": 5, "actor_id": "cleric_1", "roll": {"expr": "1d20+2", "dice": [2], "kept": [2], "mode": "normal", "modifier": 2, "total": 4}, "turn": 7}
+{"type": "initiative", "seq": 6, "actor_id": "ranger_1", "roll": {"expr": "1d20+3", "dice": [2], "kept": [2], "mode": "normal", "modifier": 3, "total": 5}, "turn": 7}
+{"type": "initiative", "seq": 7, "actor_id": "giant_frog_1", "roll": {"expr": "1d20+1", "dice": [6], "kept": [6], "mode": "normal", "modifier": 1, "total": 7}, "turn": 7}
+{"type": "initiative", "seq": 8, "actor_id": "zombie_1", "roll": {"expr": "1d20-2", "dice": [15], "kept": [15], "mode": "normal", "modifier": -2, "total": 13}, "turn": 7}
+{"type": "initiative", "seq": 9, "actor_id": "knife_1", "roll": {"expr": "1d20+2", "dice": [13, 14], "kept": [13], "mode": "disadvantage", "modifier": 2, "total": 15}, "turn": 7}
+{"type": "state_change", "seq": 10, "field": "mode", "value": "combat", "turn": 7}
+{"type": "turn_start", "seq": 11, "actor_id": "knife_1", "round": 1, "turn": 7}
+{"type": "state_change", "seq": 12, "field": "story.beats.b_arrival", "value": "complete", "turn": 7}
+{"type": "state_change", "seq": 13, "field": "story.beats.b_fight", "value": "active", "turn": 7}
+{"type": "move", "seq": 0, "actor_id": "knife_1", "path": [{"x": 8, "y": 2}, {"x": 8, "y": 3}, {"x": 7, "y": 4}, {"x": 6, "y": 3}], "feet_used": 20, "turn": 8}
+{"type": "attack", "seq": 1, "actor_id": "knife_1", "target_id": "barbarian_1", "weapon": "Slash", "roll": {"expr": "1d20+5", "dice": [15], "kept": [15], "mode": "normal", "modifier": 5, "total": 20}, "target_ac": 14, "outcome": "hit", "turn": 8}
+{"type": "damage", "seq": 2, "actor_id": "knife_1", "target_id": "barbarian_1", "roll": {"expr": "1d4+3", "dice": [4], "modifier": 3, "total": 7}, "amount": 7, "damage_type": "slashing", "critical": false, "modifier_applied": "none", "source": "Slash", "hp_after": 37, "turn": 8}
+{"type": "turn_start", "seq": 3, "actor_id": "zombie_1", "round": 1, "turn": 8}
+{"type": "state_change", "seq": 0, "actor_id": "zombie_1", "field": "zombie_1.turn.movement_left_ft", "value": 40, "turn": 9}
+{"type": "move", "seq": 1, "actor_id": "zombie_1", "path": [{"x": 10, "y": 5}, {"x": 9, "y": 4}, {"x": 8, "y": 3}, {"x": 7, "y": 4}, {"x": 6, "y": 4}], "feet_used": 25, "turn": 9}
+{"type": "turn_start", "seq": 2, "actor_id": "barbarian_1", "round": 1, "turn": 9}
+{"type": "resource", "seq": 0, "actor_id": "barbarian_1", "resource": "rage", "delta": -1, "remaining": 2, "turn": 10}
+{"type": "condition", "seq": 1, "actor_id": "barbarian_1", "target_id": "barbarian_1", "condition": "Rage", "change": "applied", "source": "Rage", "turn": 10}
+{"type": "attack", "seq": 0, "actor_id": "barbarian_1", "target_id": "knife_1", "weapon": "Greataxe", "roll": {"expr": "1d20+5", "dice": [18], "kept": [18], "mode": "normal", "modifier": 5, "total": 23}, "target_ac": 17, "outcome": "hit", "turn": 11}
+{"type": "damage", "seq": 1, "actor_id": "barbarian_1", "target_id": "knife_1", "roll": {"expr": "1d12+3+2", "dice": [7], "modifier": 5, "total": 12}, "amount": 12, "damage_type": "slashing", "critical": false, "modifier_applied": "none", "source": "Greataxe", "hp_after": 0, "turn": 11}
+{"type": "death", "seq": 2, "target_id": "knife_1", "killed_by": "barbarian_1", "turn": 11}
+{"type": "turn_start", "seq": 0, "actor_id": "giant_frog_1", "round": 1, "turn": 12}
+{"type": "move", "seq": 0, "actor_id": "giant_frog_1", "path": [{"x": 9, "y": 2}, {"x": 8, "y": 3}, {"x": 7, "y": 4}, {"x": 6, "y": 3}], "feet_used": 20, "turn": 13}
+{"type": "attack", "seq": 1, "actor_id": "giant_frog_1", "target_id": "barbarian_1", "weapon": "Bite", "roll": {"expr": "1d20+3", "dice": [18], "kept": [18], "mode": "normal", "modifier": 3, "total": 21}, "target_ac": 14, "outcome": "hit", "turn": 13}
+{"type": "damage", "seq": 2, "actor_id": "giant_frog_1", "target_id": "barbarian_1", "roll": {"expr": "1d6+1", "dice": [6], "modifier": 1, "total": 7}, "amount": 3, "damage_type": "piercing", "critical": false, "modifier_applied": "resistance", "source": "Bite", "hp_after": 34, "turn": 13}
+{"type": "turn_start", "seq": 3, "actor_id": "ranger_1", "round": 1, "turn": 13}
+{"type": "resource", "seq": 0, "actor_id": "ranger_1", "resource": "favored_enemy", "delta": -1, "remaining": 1, "turn": 14}
+{"type": "concentration", "seq": 1, "actor_id": "ranger_1", "change": "started", "spell_id": "hunters_mark", "turn": 14}
+{"type": "spell_cast", "seq": 2, "actor_id": "ranger_1", "spell_id": "hunters_mark", "slot_level": 1, "target_ids": ["giant_frog_1"], "turn": 14}
+{"type": "condition", "seq": 3, "actor_id": "ranger_1", "target_id": "giant_frog_1", "condition": "Hunter's Mark", "change": "applied", "source": "Hunter's Mark", "rounds": 600, "turn": 14}
+{"type": "attack", "seq": 4, "actor_id": "ranger_1", "target_id": "giant_frog_1", "weapon": "Longbow", "roll": {"expr": "1d20+5", "dice": [6], "kept": [6], "mode": "normal", "modifier": 5, "total": 11}, "target_ac": 11, "outcome": "hit", "turn": 14}
+{"type": "damage", "seq": 5, "actor_id": "ranger_1", "target_id": "giant_frog_1", "roll": {"expr": "1d8+3", "dice": [8], "modifier": 3, "total": 11}, "amount": 11, "damage_type": "piercing", "critical": false, "modifier_applied": "none", "source": "Longbow", "hp_after": 7, "turn": 14}
+{"type": "damage", "seq": 6, "actor_id": "ranger_1", "target_id": "giant_frog_1", "roll": {"expr": "1d6", "dice": [6], "modifier": 0, "total": 6}, "amount": 6, "damage_type": "force", "critical": false, "modifier_applied": "none", "source": "Hunter's Mark", "hp_after": 1, "turn": 14}
+{"type": "turn_start", "seq": 7, "actor_id": "cleric_1", "round": 1, "turn": 14}
+{"type": "resource", "seq": 0, "actor_id": "cleric_1", "resource": "spell_slot_1", "delta": -1, "remaining": 3, "turn": 15}
+{"type": "concentration", "seq": 1, "actor_id": "cleric_1", "change": "started", "spell_id": "bless", "turn": 15}
+{"type": "spell_cast", "seq": 2, "actor_id": "cleric_1", "spell_id": "bless", "slot_level": 1, "target_ids": ["barbarian_1", "cleric_1", "ranger_1"], "turn": 15}
+{"type": "condition", "seq": 3, "actor_id": "cleric_1", "target_id": "barbarian_1", "condition": "Bless", "change": "applied", "source": "Bless", "rounds": 10, "turn": 15}
+{"type": "condition", "seq": 4, "actor_id": "cleric_1", "target_id": "cleric_1", "condition": "Bless", "change": "applied", "source": "Bless", "rounds": 10, "turn": 15}
+{"type": "condition", "seq": 5, "actor_id": "cleric_1", "target_id": "ranger_1", "condition": "Bless", "change": "applied", "source": "Bless", "rounds": 10, "turn": 15}
+{"type": "turn_start", "seq": 6, "actor_id": "zombie_1", "round": 2, "turn": 15}
+{"type": "attack", "seq": 0, "actor_id": "zombie_1", "target_id": "barbarian_1", "weapon": "Slam", "roll": {"expr": "1d20+3", "dice": [4], "kept": [4], "mode": "normal", "modifier": 3, "total": 7}, "target_ac": 14, "outcome": "miss", "turn": 16}
+{"type": "turn_start", "seq": 1, "actor_id": "barbarian_1", "round": 2, "turn": 16}
+{"type": "attack", "seq": 0, "actor_id": "barbarian_1", "target_id": "giant_frog_1", "weapon": "Greataxe", "roll": {"expr": "1d20+5+1d4", "dice": [2, 2], "kept": [2, 2], "mode": "normal", "modifier": 5, "total": 9}, "target_ac": 11, "outcome": "miss", "turn": 17}
+{"type": "rejected", "seq": 0, "actor_id": "barbarian_1", "reason_code": "no_action_left", "message": "You have no action left this turn.", "turn": 17}
+{"type": "turn_start", "seq": 0, "actor_id": "giant_frog_1", "round": 2, "turn": 18}
+{"type": "attack", "seq": 0, "actor_id": "giant_frog_1", "target_id": "barbarian_1", "weapon": "Bite", "roll": {"expr": "1d20+3", "dice": [19], "kept": [19], "mode": "normal", "modifier": 3, "total": 22}, "target_ac": 14, "outcome": "hit", "turn": 19}
+{"type": "damage", "seq": 1, "actor_id": "giant_frog_1", "target_id": "barbarian_1", "roll": {"expr": "1d6+1", "dice": [1], "modifier": 1, "total": 2}, "amount": 1, "damage_type": "piercing", "critical": false, "modifier_applied": "resistance", "source": "Bite", "hp_after": 33, "turn": 19}
+{"type": "turn_start", "seq": 2, "actor_id": "ranger_1", "round": 2, "turn": 19}
+{"type": "attack", "seq": 0, "actor_id": "ranger_1", "target_id": "giant_frog_1", "weapon": "Longbow", "roll": {"expr": "1d20+5+1d4", "dice": [16, 3], "kept": [16, 3], "mode": "normal", "modifier": 5, "total": 24}, "target_ac": 11, "outcome": "hit", "turn": 20}
+{"type": "damage", "seq": 1, "actor_id": "ranger_1", "target_id": "giant_frog_1", "roll": {"expr": "1d8+3", "dice": [8], "modifier": 3, "total": 11}, "amount": 11, "damage_type": "piercing", "critical": false, "modifier_applied": "none", "source": "Longbow", "hp_after": 0, "turn": 20}
+{"type": "death", "seq": 2, "target_id": "giant_frog_1", "killed_by": "ranger_1", "turn": 20}
+{"type": "turn_start", "seq": 3, "actor_id": "cleric_1", "round": 2, "turn": 20}
+{"type": "spell_cast", "seq": 0, "actor_id": "cleric_1", "spell_id": "sacred_flame", "slot_level": 0, "target_ids": ["zombie_1"], "turn": 21}
+{"type": "saving_throw", "seq": 1, "actor_id": "cleric_1", "target_id": "zombie_1", "ability": "dex", "dc": 13, "roll": {"expr": "1d20-2", "dice": [15], "kept": [15], "mode": "normal", "modifier": -2, "total": 13}, "success": true, "source": "Sacred Flame", "turn": 21}
+{"type": "turn_start", "seq": 2, "actor_id": "zombie_1", "round": 3, "turn": 21}
+{"type": "attack", "seq": 0, "actor_id": "zombie_1", "target_id": "barbarian_1", "weapon": "Slam", "roll": {"expr": "1d20+3", "dice": [11], "kept": [11], "mode": "normal", "modifier": 3, "total": 14}, "target_ac": 14, "outcome": "hit", "turn": 22}
+{"type": "damage", "seq": 1, "actor_id": "zombie_1", "target_id": "barbarian_1", "roll": {"expr": "1d6+1", "dice": [2], "modifier": 1, "total": 3}, "amount": 1, "damage_type": "bludgeoning", "critical": false, "modifier_applied": "resistance", "source": "Slam", "hp_after": 32, "turn": 22}
+{"type": "turn_start", "seq": 2, "actor_id": "barbarian_1", "round": 3, "turn": 22}
+{"type": "rejected", "seq": 0, "actor_id": "barbarian_1", "reason_code": "out_of_range", "message": "You need to be next to that first.", "turn": 22}
+{"type": "move", "seq": 0, "actor_id": "barbarian_1", "path": [{"x": 6, "y": 3}], "feet_used": 5, "turn": 23}
+{"type": "ability_check", "seq": 0, "actor_id": "barbarian_1", "target_id": "cellar_door", "ability": "int", "skill": "investigation", "dc": 12, "roll": {"expr": "1d20-1", "dice": [9], "kept": [9], "mode": "normal", "modifier": -1, "total": 8}, "success": false, "intent": "study the cellar door", "turn": 24}
+{"type": "rejected", "seq": 0, "actor_id": "barbarian_1", "reason_code": "condition_prevents", "message": "The cellar door won't open yet. Defeat the creatures in the cellar.", "turn": 24}
+{"type": "rejected", "seq": 0, "actor_id": "barbarian_1", "reason_code": "no_action_left", "message": "You have no action left this turn.", "turn": 24}
+{"type": "turn_start", "seq": 0, "actor_id": "ranger_1", "round": 3, "turn": 25}
+{"type": "attack", "seq": 0, "actor_id": "ranger_1", "target_id": "zombie_1", "weapon": "Longbow", "roll": {"expr": "1d20+5+1d4", "dice": [2, 2], "kept": [2, 2], "mode": "normal", "modifier": 5, "total": 9}, "target_ac": 8, "outcome": "hit", "turn": 26}
+{"type": "damage", "seq": 1, "actor_id": "ranger_1", "target_id": "zombie_1", "roll": {"expr": "1d8+3", "dice": [6], "modifier": 3, "total": 9}, "amount": 9, "damage_type": "piercing", "critical": false, "modifier_applied": "none", "source": "Longbow", "hp_after": 13, "turn": 26}
+{"type": "turn_start", "seq": 2, "actor_id": "cleric_1", "round": 3, "turn": 26}
+{"type": "spell_cast", "seq": 0, "actor_id": "cleric_1", "spell_id": "sacred_flame", "slot_level": 0, "target_ids": ["zombie_1"], "turn": 27}
+{"type": "saving_throw", "seq": 1, "actor_id": "cleric_1", "target_id": "zombie_1", "ability": "dex", "dc": 13, "roll": {"expr": "1d20-2", "dice": [12], "kept": [12], "mode": "normal", "modifier": -2, "total": 10}, "success": false, "source": "Sacred Flame", "turn": 27}
+{"type": "damage", "seq": 2, "actor_id": "cleric_1", "target_id": "zombie_1", "roll": {"expr": "1d8", "dice": [2], "modifier": 0, "total": 2}, "amount": 2, "damage_type": "radiant", "critical": false, "modifier_applied": "none", "source": "Sacred Flame", "hp_after": 11, "turn": 27}
+{"type": "turn_start", "seq": 3, "actor_id": "zombie_1", "round": 4, "turn": 27}
+{"type": "attack", "seq": 0, "actor_id": "zombie_1", "target_id": "barbarian_1", "weapon": "Slam", "roll": {"expr": "1d20+3", "dice": [3], "kept": [3], "mode": "normal", "modifier": 3, "total": 6}, "target_ac": 14, "outcome": "miss", "turn": 28}
+{"type": "turn_start", "seq": 1, "actor_id": "barbarian_1", "round": 4, "turn": 28}
+{"type": "attack", "seq": 0, "actor_id": "barbarian_1", "target_id": "zombie_1", "weapon": "Greataxe", "roll": {"expr": "1d20+5+1d4", "dice": [12, 4], "kept": [12, 4], "mode": "normal", "modifier": 5, "total": 21}, "target_ac": 8, "outcome": "hit", "turn": 29}
+{"type": "damage", "seq": 1, "actor_id": "barbarian_1", "target_id": "zombie_1", "roll": {"expr": "1d12+3+2", "dice": [5], "modifier": 5, "total": 10}, "amount": 10, "damage_type": "slashing", "critical": false, "modifier_applied": "none", "source": "Greataxe", "hp_after": 1, "turn": 29}
+{"type": "turn_start", "seq": 0, "actor_id": "ranger_1", "round": 4, "turn": 30}
+{"type": "attack", "seq": 0, "actor_id": "ranger_1", "target_id": "zombie_1", "weapon": "Longbow", "roll": {"expr": "1d20+5+1d4", "dice": [11, 3], "kept": [11, 3], "mode": "normal", "modifier": 5, "total": 19}, "target_ac": 8, "outcome": "hit", "turn": 31}
+{"type": "damage", "seq": 1, "actor_id": "ranger_1", "target_id": "zombie_1", "roll": {"expr": "1d8+3", "dice": [2], "modifier": 3, "total": 5}, "amount": 5, "damage_type": "piercing", "critical": false, "modifier_applied": "none", "source": "Longbow", "hp_after": 0, "turn": 31}
+{"type": "death", "seq": 2, "target_id": "zombie_1", "killed_by": "ranger_1", "turn": 31}
+{"type": "combat_end", "seq": 3, "result": "victory", "turn": 31}
+{"type": "condition", "seq": 4, "actor_id": "barbarian_1", "target_id": "barbarian_1", "condition": "Rage", "change": "expired", "turn": 31}
+{"type": "state_change", "seq": 5, "field": "mode", "value": "exploration", "turn": 31}
+{"type": "state_change", "seq": 6, "field": "story.clues.clue_apron", "value": true, "turn": 31}
+{"type": "state_change", "seq": 7, "field": "flags.cellar_cleared", "value": true, "turn": 31}
+{"type": "state_change", "seq": 8, "field": "story.beats.b_fight", "value": "complete", "turn": 31}
+{"type": "state_change", "seq": 9, "field": "story.beats.b_chest", "value": "active", "turn": 31}
+{"type": "state_change", "seq": 10, "field": "story.beats.b_door", "value": "active", "turn": 31}
+{"type": "interact", "seq": 0, "actor_id": "barbarian_1", "object_id": "cellar_door", "verb": "unlock", "result": "failure", "turn": 32}
+{"type": "ability_check", "seq": 0, "actor_id": "barbarian_1", "ability": "str", "skill": "athletics", "dc": 12, "roll": {"expr": "1d20+5", "dice": [9], "kept": [9], "mode": "normal", "modifier": 5, "total": 14}, "success": true, "intent": "force the door", "turn": 33}
+{"type": "interact", "seq": 1, "actor_id": "barbarian_1", "object_id": "cellar_door", "verb": "force", "result": "success", "turn": 33}
+{"type": "state_change", "seq": 2, "field": "story.beats.b_door", "value": "complete", "turn": 33}
+{"type": "state_change", "seq": 3, "field": "mode", "value": "victory", "turn": 33}

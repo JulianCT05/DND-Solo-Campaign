@@ -8,7 +8,7 @@ import pytest
 
 from llm import FakeClient, KeywordParser, LLMError, Narrator, Parser, schema_errors
 from llm.client import AnthropicClient, extract_json
-from llm.config import LLMConfig
+from llm.config import LLMConfig, find_file
 from llm.context import parser_context
 from llm.dm import DungeonMaster, LocalEngine, build_dm
 from llm.narrator import dice_log, facts_for_turn, guard
@@ -54,7 +54,7 @@ def test_client_retries_then_succeeds():
         calls.append(req)
         if len(calls) < 3:
             raise http_error(529)
-        return FakeResp(json.dumps({"content": [{"type": "text", "text": '"ok": true}'}], "usage": {}}).encode())
+        return FakeResp(json.dumps({"content": [{"type": "text", "text": '{"ok": true}'}], "usage": {}}).encode())
 
     cfg = LLMConfig(provider="anthropic", api_key="sk-secret-123", max_retries=2, log_path="")
     c = AnthropicClient(cfg, sleep=lambda s: None, opener=opener)
@@ -158,8 +158,8 @@ def test_keyword_parser_basics(state):
 
 
 # ---------------------------------------------------------------- narrator
-TURN = json.load(open("data/example_turn_result.json"))
-STATE_EX = json.load(open("data/example_game_state.json"))
+TURN = json.loads(find_file("data/example_turn_result.json").read_text(encoding="utf-8"))
+STATE_EX = json.loads(find_file("data/example_game_state.json").read_text(encoding="utf-8"))
 
 
 def test_facts_and_dice_log_from_example_turn():

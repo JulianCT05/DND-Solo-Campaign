@@ -1,0 +1,1 @@
+{"type": "ability_check", "seq": 0, "actor_id": "barbarian_1", "ability": "wis", "skill": "perception", "dc": 10, "roll": {"expr": "1d20", "dice": [13], "kept": [13], "mode": "normal", "modifier": 0, "total": 13}, "success": true, "intent": "look around", "turn": 1}
