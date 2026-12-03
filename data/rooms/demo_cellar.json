@@ -2,7 +2,7 @@
   "_note": "PLACEHOLDER test room written by the engine pair so the API has something to load. E'Niyah's real room/encounter files replace this; keep the same keys.",
   "room_id": "demo_cellar",
   "light": "dim",
-  "summary": "The party climbs down into a flooded cellar beneath the inn. Something croaks in the dark water.",
+  "summary": "The party climbs down into a flooded cellar beneath the cabin. Something croaks in the dark water.",
   "map": {
     "width": 14,
     "height": 9,
@@ -20,8 +20,8 @@
     ],
     "legend": {"D": "door", "~": "difficult", "W": "water"},
     "features": [
-      {"id": "cellar_door", "kind": "door", "position": {"x": 7, "y": 3}, "state": "closed", "dc": 12},
-      {"id": "old_chest", "kind": "chest", "position": {"x": 12, "y": 1}, "state": "closed"}
+      {"id": "cellar_door", "kind": "door", "position": {"x": 7, "y": 3}, "state": "locked", "dc": 12, "notes": "An old oak door bound with iron. Frost covers it, though the rest of the cellar is only wet."},
+      {"id": "old_chest", "kind": "chest", "position": {"x": 12, "y": 1}, "state": "closed", "notes": "An iron-banded chest on a dry ledge. Its lid is swollen but not locked."}
     ]
   },
   "party_spawn": [[1, 6], [2, 6], [1, 7]],

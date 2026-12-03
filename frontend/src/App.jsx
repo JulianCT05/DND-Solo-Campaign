@@ -1,152 +1,156 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, actionRequest } from './services/api';
-import { parseCommand } from './commands';
+import { useEffect, useRef, useState } from 'react';
+import { api } from './services/api';
+import StoryPanel from './components/StoryPanel';
+import TurnTimeline from './components/TurnTimeline';
+import CharacterBoard from './components/CharacterBoard';
+import QuestPanel from './components/QuestPanel';
+import ActionComposer from './components/ActionComposer';
 import GameMap from './components/GameMap';
-import StatusPanel from './components/StatusPanel';
-import DiceLog, { describeEvent } from './components/DiceLog';
-import ChatPanel from './components/ChatPanel';
+import CharacterSheet from './components/CharacterSheet';
 import './App.css';
 
-// The endpoint contracts are known; service return-envelope shapes still need confirmation.
-function getState(payload) {
-  if (payload?.session_id && payload?.map && payload?.party) return payload;
-  for (const item of [payload?.state, payload?.game_state, payload?.new_state, payload?.updated_state, payload?.game]) {
-    if (item?.session_id && item?.map && item?.party) return item;
+function toOptions(payload, keys) {
+  const found = Array.isArray(payload) ? payload : keys.map(k => payload?.[k]).find(Array.isArray) || payload;
+  if (Array.isArray(found)) return found.map(item => typeof item === 'string' ? { id: item, label: item } : {
+    id: item.id ?? item.ref ?? item.character_id ?? item.room_id ?? item.key ?? item.name,
+    label: item.name ?? item.title ?? item.label ?? item.id ?? item.ref ?? item.room_id,
+  }).filter(item => item.id);
+  if (found && typeof found === 'object') return Object.entries(found).map(([id, v]) => ({ id, label: typeof v === 'string' ? v : v?.name ?? v?.title ?? id }));
+  return [];
+}
+
+function eventCards(events, nextId) {
+  const cards = [];
+  let current = null;
+  for (const event of events) {
+    const actorId = event.actor_id || current?.actor_id || '';
+    if (!current || current.actor_id !== actorId || event.type === 'turn_start') {
+      current = { localId: nextId(), actor_id: actorId, events: [], label: 'Action' };
+      cards.push(current);
+    }
+    current.events.push(event);
   }
-  return null;
-}
-function extractResults(payload) {
-  const candidates = [payload?.turn_results, payload?.results, payload?.turn_result, payload?.result];
-  const results = candidates.find(x => x != null);
-  if (results) return Array.isArray(results) ? results : [results];
-  if (payload?.events && payload?.status) return [payload];
-  return [];
-}
-function toEntries(value) {
-  if (Array.isArray(value)) return value.map(v => typeof v === 'string' ? {id:v,label:v} : {
-    id: v.id ?? v.ref ?? v.character_id ?? v.room_id ?? v.key ?? v.name,
-    label: v.name ?? v.title ?? v.label ?? v.id ?? v.ref ?? v.room_id ?? v.character_id
-  }).filter(x=>x.id);
-  if (value && typeof value==='object') return Object.entries(value).map(([id,v])=>({id,label:typeof v==='string'?v:(v?.name ?? v?.title ?? id)}));
-  return [];
-}
-function pointsFrom(data) {
-  const candidates = [data, data?.reachable, data?.cells, data?.positions, data?.tiles];
-  for (const source of candidates) {
-    if (!Array.isArray(source)) continue;
-    const p=source.map(v => Array.isArray(v) ? {x:Number(v[0]),y:Number(v[1])} : v?.position ? v.position : v).filter(v=>Number.isInteger(v?.x)&&Number.isInteger(v?.y));
-    if (p.length || source.length===0) return p;
-  }
-  return [];
+  return cards;
 }
 
 export default function App() {
-  const [characters,setCharacters]=useState([]);
-  const [rooms,setRooms]=useState([]);
-  const [character,setCharacter]=useState('barbarian_orc_berserker');
-  const [room,setRoom]=useState('demo_cellar');
-  const [state,setState]=useState(null);
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState('');
-  const [lines,setLines]=useState([{role:'system',text:'Welcome to DND Solo Play. Start a game to load the dungeon.'}]);
-  const [events,setEvents]=useState([]);
-  const [reachable,setReachable]=useState([]);
-  const [saves,setSaves]=useState([]);
-  const [selectedSave,setSelectedSave]=useState('');
+  const [characters, setCharacters] = useState([]);
+  const [characterId, setCharacterId] = useState('barbarian_orc_berserker');
+  const [seed, setSeed] = useState('');
+  const [game, setGame] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [turns, setTurns] = useState([]);
+  const [selectedTarget, setSelectedTarget] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [dmInfo, setDmInfo] = useState(null);
+  const [storyView, setStoryView] = useState(null);
+  const [reachable, setReachable] = useState([]);
+  const [sheetId, setSheetId] = useState(null);
+  const [aiError, setAiError] = useState('');
+  const id = useRef(0);
+  const nextId = () => ++id.current;
 
-  const player=state?.party?.find(p=>p.controller==='player') ?? state?.party?.[0] ?? null;
-  const activeId=state?.combat?.initiative_order?.[state.combat.active_index]?.id;
-  const activeActor=[...(state?.party || []),...(state?.enemies || [])].find(c=>c.id===activeId);
-  const isPlayersTurn=state?.mode!=='combat' || activeId===player?.id;
-  const canAct=!!state && !!player?.alive && isPlayersTurn && !['game_over','victory'].includes(state.mode);
-  const sessionId=state?.session_id;
+  const player = game?.party?.find(c => c.controller === 'player');
+  const activeId = game?.combat?.initiative_order?.[game.combat.active_index]?.id;
+  const yourTurn = game?.mode !== 'combat' || activeId === player?.id;
+  const canAct = !!game && !!player?.alive && yourTurn && !['victory', 'game_over'].includes(game.mode);
 
-  useEffect(()=>{
-    Promise.allSettled([api.characters(),api.rooms(),api.saves()]).then(([c,r,s])=>{
-      if(c.status==='fulfilled'){const entries=toEntries(c.value);setCharacters(entries);if(entries.length && !entries.some(e=>e.id==='barbarian_orc_berserker'))setCharacter(entries[0].id);}
-      if(r.status==='fulfilled'){const entries=toEntries(r.value);setRooms(entries);if(entries.length && !entries.some(e=>e.id==='demo_cellar'))setRoom(entries[0].id);}
-      if(s.status==='fulfilled')setSaves(toEntries(s.value));
-      if(c.status==='rejected')setError(`Could not fetch characters: ${c.reason.message}`);
-    });
-  },[]);
+  useEffect(() => {
+    api.characters().then(r => setCharacters(toOptions(r, ['characters', 'pregens']))).catch(e => setError(e.message));
+  }, []);
 
-  useEffect(()=>{
-    if (!sessionId || !player || !canAct) {setReachable([]);return;}
-    let disposed=false;
-    api.reachable(sessionId,player.id).then(data=>{if(!disposed)setReachable(pointsFrom(data));}).catch(()=>{if(!disposed)setReachable([]);});
-    return ()=>{disposed=true};
-  },[sessionId,player?.id,state?.turn_counter,state?.mode,state?.combat?.active_index,canAct]);
+  // squares the player can move to now, for the map
+  useEffect(() => {
+    if (!game?.session_id || !player?.id || !canAct) { setReachable([]); return undefined; }
+    let stale = false;
+    api.dmReachable(game.session_id, player.id).then(r => { if (!stale) setReachable(r); }).catch(() => { if (!stale) setReachable([]); });
+    return () => { stale = true; };
+  }, [game, player?.id, canAct]);
 
-  const pushLine=useCallback((role,text)=>setLines(old=>[...old,{role,text}].slice(-100)),[]);
+  const storyMessage = u => ({ id: nextId(), who: u.title || 'Dungeon Master', kind: u.kind || 'dm', text: u.text });
 
   async function newGame() {
-    setBusy(true);setError('');
+    setBusy(true); setError(''); setFeedback('');
     try {
-      const result=await api.start(character,room);
-      const next=getState(result);
-      if(!next)throw new Error('POST /games returned a different JSON envelope than expected. Please share its response from /docs.');
-      setState(next);setEvents(next.recent_events || []);
-      setLines([{role:'system',text:next.summary?.text || `You enter ${next.location?.room_id || room}. The adventure begins.`}]);
-    } catch(e){setError(e.message);}finally{setBusy(false);}
-  }
-  async function loadGame() {
-    if(!selectedSave)return;
-    setBusy(true);setError('');
-    try {
-      const payload=await api.load(selectedSave);
-      const next=getState(payload) || getState(await api.state(selectedSave));
-      if(!next)throw new Error('Could not read a game state from the load response.');
-      setState(next);setEvents(next.recent_events || []);setLines([{role:'system',text:next.summary?.text || 'Saved game loaded.'}]);
-    } catch(e){setError(e.message)}finally{setBusy(false)}
-  }
-  async function saveGame() {
-    if(!sessionId)return;
-    setBusy(true);setError('');
-    try {await api.save(sessionId);pushLine('system','Game saved.');setSaves(toEntries(await api.saves()));}
-    catch(e){setError(e.message)}finally{setBusy(false)}
-  }
-  async function sendActions(actions,rawText='') {
-    if(!canAct || !sessionId || !player)return;
-    setBusy(true);setError('');
-    try {
-      const payload=await api.action(sessionId,actionRequest(player.id,actions,rawText));
-      const results=extractResults(payload);
-      const newEvents=results.flatMap(r=>r.events || []);
-      const next=getState(payload) || getState(await api.state(sessionId));
-      if(!next)throw new Error('The backend did not return a recognizable game state.');
-      setState(next);
-      setEvents(old=>[...old,...newEvents].slice(-200));
-      const rejected=results.find(r=>r.status==='rejected'||r.status==='needs_clarification');
-      if (rejected) pushLine('system',newEvents.find(e=>e.type==='rejected')?.message || rejected.narration_hint || rejected.status);
-      else if(newEvents.length)pushLine('system',newEvents.map(describeEvent).join(' · '));
-      else pushLine('system','Action submitted; state refreshed.');
-      // Do not fabricate LLM narration: integrate Josh's narrator API here later.
-    }catch(e){setError(e.message);pushLine('system',`Action failed: ${e.message}`)}finally{setBusy(false)}
-  }
-  function onMapClick(pos) {
-    if(!canAct || busy)return;
-    const enemy=state.enemies.find(c=>c.alive&&c.position?.x===pos.x&&c.position?.y===pos.y);
-    if(enemy){pushLine('player',`Attack ${enemy.name}`);sendActions([{type:'attack',target_id:enemy.id}],`Attack ${enemy.name}`);return;}
-    const feature=state.map.features?.find(f=>f.state!=='hidden'&&f.position?.x===pos.x&&f.position?.y===pos.y);
-    if(feature && !reachable.some(p=>p.x===pos.x&&p.y===pos.y)){
-      pushLine('system',`Feature: ${feature.kind} (${feature.id}). To interact, type "open ${feature.id}" or another supported verb.`);return;
-    }
-    const possible=reachable.some(p=>p.x===pos.x&&p.y===pos.y);
-    if(state.mode==='combat' && !possible){pushLine('system','That tile is not marked reachable. Choose a green square.');return;}
-    pushLine('player',`Move to ${pos.x}, ${pos.y}`);
-    sendActions([{type:'move',to:pos}],`Move to ${pos.x}, ${pos.y}`);
-  }
-  function onSend(text) {
-    pushLine('player',text);
-    try {sendActions(parseCommand(text,state),text);}catch(e){pushLine('system',e.message);}
+      if (seed !== '' && (!Number.isInteger(Number(seed)) || !Number.isSafeInteger(Number(seed)))) {
+        throw new Error('Seed must be a whole number.');
+      }
+      const out = await api.dmStart(characterId, seed);
+      if (!out.state?.session_id) throw new Error('The Dungeon Master did not return a valid game state.');
+      setGame(out.state); setDmInfo(out); setStoryView(out.story_view); setSheetId(null);
+      setTurns([]); setSelectedTarget('');
+      setMessages((out.opening || []).map(storyMessage));
+      setAiError(out.ai_error || '');
+      if (out.llm_online) setFeedback(`AI Dungeon Master connected (${out.llm_provider}).`);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   }
 
-  const heading=useMemo(()=>state?.location?.room_id?.replaceAll('_',' ') || 'The Adventure Awaits',[state?.location?.room_id]);
-  return <div className="app-shell">
-    <header className="topbar"><div><div className="eyebrow">2024 SRD 5.2.1 • SOLO CAMPAIGN</div><h1>⚔ DND Solo Play</h1></div><div className="top-actions"><span className="pill">{state?.mode || 'Not started'}</span><button onClick={saveGame} disabled={!state || busy}>Save Game</button></div></header>
-    <section className="setup-bar"><label>Character <select value={character} onChange={e=>setCharacter(e.target.value)}>{(characters.length?characters:[{id:character,label:character}]).map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><label>Room <select value={room} onChange={e=>setRoom(e.target.value)}>{(rooms.length?rooms:[{id:room,label:room}]).map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label><button className="primary" onClick={newGame} disabled={busy}>New Game</button><label>Saved Games <select value={selectedSave} onChange={e=>setSelectedSave(e.target.value)}><option value="">Choose save</option>{saves.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label><button onClick={loadGame} disabled={busy||!selectedSave}>Load</button></section>
-    {error && <div className="error-banner" role="alert">{error}</div>}
-    <main className="main-layout"><section className="panel map-panel"><div className="panel-title"><div><div className="eyebrow">DUNGEON MAP</div><h2>{heading}</h2></div><span className="dim">{state?.map ? `${state.map.width}×${state.map.height} · ${state.map.cell_ft} ft/cell`:''}</span></div><GameMap state={state} reachable={reachable} activePlayerId={player?.id} busy={busy||!canAct} onCell={onMapClick}/><div className="legend"><span><b className="dot blue"/>Player</span><span><b className="dot red"/>Enemy</span><span><b className="dot green"/>Ally</span><span><b className="dot reach"/>Reachable</span><span><b className="dot purple"/>Area origin</span></div><div className="map-help">Click a green square to move or a red enemy token to attack. The engine validates all actions. Spell area markers show origins only, not exact shapes.</div><div className="action-row"><button onClick={()=>sendActions([{type:'end_turn'}],'End turn')} disabled={!canAct||busy}>End Turn</button><button onClick={()=>sendActions([{type:'dodge'}],'Dodge')} disabled={!canAct||busy}>Dodge</button><button onClick={()=>sendActions([{type:'dash'}],'Dash')} disabled={!canAct||busy}>Dash</button></div></section><aside className="panel status-panel"><div className="panel-title"><div className="eyebrow">HERO STATUS</div></div><StatusPanel state={state} player={player} activeActor={activeActor}/></aside><section className="panel chat-panel"><div className="panel-title"><div className="eyebrow">COMMANDS & STORY</div></div><ChatPanel lines={lines} onSend={onSend} disabled={!canAct} busy={busy}/></section><section className="panel dice-panel"><div className="panel-title"><div className="eyebrow">ENGINE EVENT & DICE LOG</div></div><DiceLog events={events}/></section></main>
-    <footer>All dice, HP, rules, and movement decisions come from the Python engine. The frontend displays the returned facts.</footer>
-  </div>;
+  const command = text => takeTurn(text, () => api.dmMessage(game.session_id, text));
+  const clickActions = (actions, label) => takeTurn(label, () => api.dmAct(game.session_id, actions));
+
+  async function takeTurn(text, send) {
+    if (!canAct || busy || !game?.session_id) return;
+    setBusy(true); setError(''); setFeedback('');
+    const userMessage = { id: nextId(), who: 'You', kind: 'user', text };
+    setMessages(old => [...old, userMessage]);
+    try {
+      const out = await send();
+      if (out.state) setGame(out.state);
+      if (out.story_view) setStoryView(out.story_view);
+      setAiError(out.ai_error || '');
+      const newMessages = [];
+      if (out.question) newMessages.push({ id: nextId(), who: 'Dungeon Master', kind: 'question', text: out.question });
+      for (const n of out.narrations || []) {
+        if (n.text || n.dice?.length) newMessages.push({ id: nextId(), who: 'Dungeon Master', kind: 'dm', text: n.text || 'Dice rolled.', dice: n.dice || [] });
+      }
+      for (const npc of out.npc_lines || []) {
+        newMessages.push({ id: nextId(), who: npc.speaker || 'NPC', kind: 'npc', text: npc.line || '' });
+      }
+      for (const u of out.story_updates || []) newMessages.push(storyMessage(u));
+      if (out.rules_answer?.answer) newMessages.push({ id: nextId(), who: 'Rules', kind: 'rules', text: out.rules_answer.answer });
+      if (newMessages.length) setMessages(old => [...old, ...newMessages].slice(-150));
+      const events = out.new_events || [];
+      if (events.length) setTurns(old => [...old, ...eventCards(events, nextId)].slice(-100));
+      if (out.question) setFeedback('The Dungeon Master needs clarification.');
+      else if (!events.length && !newMessages.length) setFeedback('Command processed. No new narration or events were returned.');
+    } catch (e) {
+      setError(e.message);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div><div className="eyebrow">2024 SRD 5.2.1 · STORY CAMPAIGN</div><h1>DND <span>Solo Play</span></h1><p className="tagline">Your story. One move at a time.</p></div>
+        <div className="header-right"><span className="pill">{game?.mode?.replaceAll('_', ' ') || 'Not started'}</span>{game?.combat && <span className="round-pill">Round {game.combat.round}</span>}</div>
+      </header>
+      <div className="setup-bar">
+        <label>Character<select value={characterId} onChange={e => setCharacterId(e.target.value)} disabled={busy}>{(characters.length ? characters : [{ id: characterId, label: characterId }]).map(o => <option value={o.id} key={o.id}>{o.label}</option>)}</select></label>
+        <label>Seed (optional)<input type="number" step="1" placeholder="e.g. 11" value={seed} onChange={e => setSeed(e.target.value)} disabled={busy} /></label>
+        <button className="primary" onClick={newGame} disabled={busy}>Start New Campaign</button>
+        {game && <button type="button" onClick={() => setSheetId(player?.id)}>Character Sheets</button>}
+      </div>
+      {dmInfo && !dmInfo.llm_online && <div className="error-banner" role="alert">AI storytelling is off because no API key was found. Put your key in josh-llm-layer/.env, then click Start New Campaign. Until then, the game uses prewritten text.</div>}
+      {aiError && <div className="error-banner" role="alert">The AI did not answer, so prewritten text was used for part of this turn. Reason: {aiError}</div>}
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {feedback && <div className="feedback" role="status">{feedback}</div>}
+      <div className="dashboard">
+        <div className="column-main">
+          <GameMap state={game} npcNames={storyView?.npcs} reachable={reachable} disabled={!canAct || busy} selectedTarget={selectedTarget}
+            onSelectTarget={c => setSelectedTarget(c.id)} onActions={clickActions} onSay={command} />
+          <StoryPanel state={game} messages={messages} />
+          <TurnTimeline state={game} turns={turns} />
+        </div>
+        <div className="column-side">
+          <ActionComposer state={game} selectedTarget={selectedTarget} busy={busy} disabled={!canAct} onCommand={command} />
+          <CharacterBoard state={game} selectedTarget={selectedTarget} onSelectTarget={c => setSelectedTarget(c.id)} onOpenSheet={c => setSheetId(c.id)} />
+          <QuestPanel view={storyView} />
+        </div>
+      </div>
+      {sheetId && <CharacterSheet key={sheetId} state={game} startId={sheetId} onClose={() => setSheetId(null)} />}
+      <footer>The Python DM handles story, parsing and outcomes. The interface displays narration, state changes and the engine's recent events. Sessions are in memory until server restart.</footer>
+    </div>
+  );
 }

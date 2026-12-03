@@ -22,6 +22,7 @@ import re
 
 from .client import LLMError, extract_json
 from .config import load_prompt
+from .look import check_result, interact_detail, seen_in_check, story_context
 from .context import by_id, load_data, name_of, player, scene_context, wound_label
 
 QUIET_EVENTS = {"turn_start", "initiative", "resource"}
@@ -93,11 +94,11 @@ def fact(event, state):
                f"and {_v(tgt, 'succeed', 'succeeds') if event['success'] else _v(tgt, 'fail', 'fails')}."
     if t == "ability_check":
         what = event.get("skill") or event["ability"].upper()
-        return f"{who} tr{'y' if who == 'You' else 'ies'} a {str(what).replace('_', ' ')} check" \
-               f"{' to ' + event['intent'] if event.get('intent') else ''} and {'succeed' if who == 'You' else 'succeeds'}." \
-            if event["success"] else \
-            f"{who} tr{'y' if who == 'You' else 'ies'} a {str(what).replace('_', ' ')} check" \
-            f"{' to ' + event['intent'] if event.get('intent') else ''} and {'fail' if who == 'You' else 'fails'}."
+        result = _v(who, "succeed", "succeeds") if event["success"] else _v(who, "fail", "fails")
+        s = f"{who} {_v(who, 'try', 'tries')} {'an' if str(what)[0].lower() in 'aeiou' else 'a'} " \
+            f"{str(what).replace('_', ' ')} check" \
+            f"{' to ' + event['intent'] if event.get('intent') else ''} and {result}."
+        return " ".join([s] + check_result(event, state))
     if t == "condition":
         be = _v(tgt, "are", "is")
         verb = {"applied": f"{be} now affected by", "removed": f"{be} no longer affected by",
@@ -116,11 +117,15 @@ def fact(event, state):
         return f"{tgt} {_v(tgt, 'die', 'dies')}{by}."
     if t == "interact":
         obj = event["object_id"].replace("_", " ")
-        res = {"success": "succeeds", "failure": "fails", "triggered_trap": "sets off a trap",
+        detail = interact_detail(event, state)
+        if event["verb"] == "examine" and detail:
+            return " ".join(detail)
+        res = {"success": "it works", "failure": "it does not work", "triggered_trap": "sets off a trap",
                "nothing_found": "finds nothing"}[event["result"]]
         s = f"{who} tr{'y' if who == 'You' else 'ies'} to {event['verb']} the {obj}: {res}."
         if event.get("reveals"):
             s += f" Revealed: {', '.join(event['reveals'])}."
+        s = " ".join([s] + detail)
         return s
     if t == "dialogue":
         return None  # voiced separately by NPCVoice
@@ -223,7 +228,7 @@ def guard(text, turn_result, state):
     has_death = any(e["type"] == "death" for e in turn_result.get("events", []))
     if not has_death and DEATH_WORDS.search(text):
         problems.append("it says something died, but nothing died this turn")
-    allowed = involved_ids(turn_result)
+    allowed = involved_ids(turn_result) | seen_in_check(turn_result, state)
     me = player(state)
     for c in by_id(state).values():
         if c["id"] in allowed or (me and c["id"] == me["id"]):
@@ -245,6 +250,10 @@ def template_text(facts):
     return text or "Nothing much happens."
 
 
+def recent(history):
+    return "Recent conversation (do not repeat it):\n" + "\n".join(history[-12:]) + "\n" if history else ""
+
+
 # ====================================================================== narrator
 class Narrator:
     def __init__(self, client, model="", max_tokens=700, temperature=0.8):
@@ -252,6 +261,7 @@ class Narrator:
         self.model = model
         self.max_tokens = max_tokens
         self.temperature = temperature
+        self.history = []   # shared with the DM
         self.system = load_prompt("narrator_system")
 
     def narrate(self, turn_results, state):
@@ -286,7 +296,7 @@ class Narrator:
             hint = f"\nEngine note: {tr['narration_hint']}" if tr.get("narration_hint") else ""
             blocks.append(f"TURN {i} ({actor}'s turn):\n- " + "\n- ".join(
                 f for f in item["facts"] if not f.startswith("(not allowed")) + hint)
-        text = f"{scene_context(state)}\n\nFACTS (the only things that happened):\n\n" + "\n\n".join(blocks)
+        text = f"{scene_context(state)}\n{story_context(state)}\n{recent(self.history)}\nFACTS (the only things that happened):\n\n" + "\n\n".join(blocks)
         text += f"\n\nWrite exactly {len(pending)} narration(s)."
         if notes:
             text += "\n\nFix these problems from your last answer:\n" + "\n".join(notes)

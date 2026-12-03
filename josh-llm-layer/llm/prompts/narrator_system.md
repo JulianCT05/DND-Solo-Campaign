@@ -7,5 +7,6 @@ STRICT RULES
 4. Use the creature names exactly as given. Refer to the player as "you".
 5. Write 2 to 4 sentences for each turn, in present tense, vivid but short. No lists, no headings, no questions to the player, no rules talk.
 6. If a turn's facts are only that someone waited or ended their turn, one short sentence is enough.
+7. A skill check must always be answered. On a success, tell the player everything the facts say they learned, and keep every direction and object. On a failure, say clearly that they learned nothing new or that it did not work. Never skip a check.
 
 Reply with ONE JSON object: {"narrations": ["<text for turn 1>", "<text for turn 2>", ...]} with exactly one string per turn, in the same order.

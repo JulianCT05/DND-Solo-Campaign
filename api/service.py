@@ -74,9 +74,9 @@ class GameService:
         return list_rooms()
 
     # ---------------- lifecycle
-    def new_game(self, character, room_id="demo_cellar", allies=None, seed=None):
+    def new_game(self, character, room_id="demo_cellar", allies=None, seed=None, story_id=None):
         try:
-            state = new_game(self.data, character, room_id, allies, seed)
+            state = new_game(self.data, character, room_id, allies, seed, story_id=story_id)
         except (KeyError, FileNotFoundError) as e:
             raise BadRequest(str(e).strip("'\""))
         with self.lock:
@@ -97,7 +97,23 @@ class GameService:
             before = len(s.flow.full_log)
             results = s.flow.submit(request)
             self._save(s, s.flow.full_log[before:])
-        return {"turn_results": results, "state": s.state}
+        return {"turn_results": results, "state": s.state,
+                "story_updates": s.flow.story.drain() if s.flow.story else []}
+
+    def opening(self, session_id):
+        """The first scene the DM reads out ([] for a bare room)."""
+        from engine.story import opening
+        flow = self._session(session_id).flow
+        return opening(flow.story.story) if flow.story else []
+
+    def story_view(self, session_id):
+        from engine.story import view
+        return view(self._session(session_id).state)
+
+    def sheet(self, ref):
+        if ref not in self.data.characters:
+            raise GameNotFound(ref)
+        return self.data.characters[ref]
 
     def reachable(self, session_id, actor_id):
         s = self._session(session_id)
@@ -105,21 +121,6 @@ class GameService:
             raise BadRequest(f"No creature {actor_id} in this game.")
         cells = s.flow.reachable(actor_id)
         return [{"x": x, "y": y, "feet": f} for (x, y), f in sorted(cells.items())]
-
-    SETTINGS = {"auto_opportunity_attacks": bool}
-
-    def settings(self, session_id, changes):
-        """Player options stored in state flags. Only known keys with the right type."""
-        bad = [k for k, v in changes.items()
-               if k not in self.SETTINGS or not isinstance(v, self.SETTINGS[k])]
-        if bad:
-            raise BadRequest(f"Unknown or invalid settings: {', '.join(bad)}. "
-                             f"Allowed: {', '.join(self.SETTINGS)} (true/false).")
-        with self.lock:
-            s = self._session(session_id)
-            s.state["flags"].update(changes)
-            self._save(s, [])
-            return {k: s.state["flags"].get(k, True) for k in self.SETTINGS}
 
     # ---------------- save / load
     def save(self, session_id):
