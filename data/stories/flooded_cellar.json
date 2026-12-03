@@ -1,0 +1,581 @@
+{
+  "schema_version": "1.0.0",
+  "story_id": "flooded_cellar",
+  "title": "The Flooded Cellar",
+  "rules_edition": "srd_5.2.1",
+  "premise": {
+    "hook": "Caught in a storm, the party shelters in a cabin. A man called Sal offers them gold to clear the flooded cellar and open the old lower door.",
+    "setting": "A lonely cabin at the edge of a frozen wilderness, over a stone cellar half flooded by meltwater.",
+    "tone": "cold and tense, with a little dry humor",
+    "content_notes": [
+      "Creature violence",
+      "Undead"
+    ]
+  },
+  "narrator_rules": {
+    "max_sentences": 4,
+    "voice": "second person, present tense",
+    "never": [
+      "decide the result of a roll",
+      "state numbers such as rolls, damage, HP, AC or DC",
+      "add enemies, items or doors that are not in the events",
+      "call Sal by any longer name before the ledger is found"
+    ]
+  },
+  "start": {
+    "room_id": "cabin",
+    "first_beat": "b_meet",
+    "intro_text": "Snow drives you off the frozen pass and through the door of a lonely cabin. A low fire burns, and one man sits waiting behind a rough table."
+  },
+  "flags": {
+    "cellar_cleared": {
+      "initial": false,
+      "description": "The fight in the cellar is won (set by trg_fight_won)."
+    },
+    "has_key_cellar_door": {
+      "initial": false,
+      "description": "The party holds the key to cellar_door. The engine reads this flag when someone tries to unlock that door."
+    },
+    "met_sal": {
+      "initial": false,
+      "description": "The party has spoken with Sal."
+    },
+    "heard_job": {
+      "initial": false,
+      "description": "Sal has explained the trouble in the cellar."
+    },
+    "accepted_job": {
+      "initial": false,
+      "description": "The party agreed to go down into the cellar."
+    }
+  },
+  "objectives": [
+    {
+      "id": "obj_talk",
+      "text": "Talk to Sal",
+      "initial": "active",
+      "complete_when": {
+        "type": "flag",
+        "key": "accepted_job",
+        "value": true
+      }
+    },
+    {
+      "id": "obj_descend",
+      "text": "Go down into the cellar",
+      "initial": "hidden",
+      "complete_when": {
+        "type": "in_room",
+        "room_id": "demo_cellar"
+      }
+    },
+    {
+      "id": "obj_clear",
+      "text": "Find out what is in the cellar",
+      "initial": "hidden",
+      "complete_when": {
+        "type": "flag",
+        "key": "cellar_cleared"
+      }
+    },
+    {
+      "id": "obj_door",
+      "text": "Open the old lower door",
+      "initial": "hidden",
+      "complete_when": {
+        "type": "feature_state",
+        "feature_id": "cellar_door",
+        "state": "open"
+      }
+    },
+    {
+      "id": "obj_chest",
+      "text": "Search the cellar for the keeper's key",
+      "initial": "hidden",
+      "optional": true,
+      "complete_when": {
+        "type": "clue_found",
+        "clue_id": "clue_ledger"
+      }
+    }
+  ],
+  "beats": [
+    {
+      "id": "b_meet",
+      "title": "The cabin",
+      "kind": "social",
+      "room_id": "cabin",
+      "narrator": {
+        "scene_text": "The man smiles as if he expected you. He gives his name as Sal and gestures to the bench by the fire.",
+        "allowed_facts": [
+          "The cabin is empty except for Sal",
+          "A trapdoor in the far corner leads to the cellar"
+        ],
+        "mood": "warm but worried",
+        "look": {
+          "success": "The trapdoor's bolt is new, and its edges are damp. Frost clings to Sal's cuffs even though he sits near the fire.",
+          "failure": "Firelight and shadow play tricks on your eyes. You only notice that Sal is watching you."
+        }
+      },
+      "complete_when": {
+        "type": "flag",
+        "key": "met_sal",
+        "value": true
+      },
+      "next": [
+        "b_talk"
+      ],
+      "hints": [
+        "Talk to Sal at the table."
+      ]
+    },
+    {
+      "id": "b_talk",
+      "title": "Sal's offer",
+      "kind": "social",
+      "room_id": "cabin",
+      "available_when": {
+        "type": "flag",
+        "key": "met_sal",
+        "value": true
+      },
+      "narrator": {
+        "scene_text": "Sal folds his pale hands and waits for your answer. The wind claws at the shutters.",
+        "allowed_facts": [
+          "Sal wants someone to go into the cellar and open the lower door"
+        ],
+        "mood": "uneasy",
+        "look": {
+          "success": "Sal casts no breath in the cold air by the door. A coat with the name Bram stitched in the collar hangs by the trapdoor.",
+          "failure": "You see an ordinary cabin. If Sal is hiding something, you cannot tell what."
+        }
+      },
+      "complete_when": {
+        "type": "flag",
+        "key": "accepted_job",
+        "value": true
+      },
+      "next": [
+        "b_descend"
+      ],
+      "hints": [
+        "Ask Sal about the cellar, then tell him you accept."
+      ]
+    },
+    {
+      "id": "b_descend",
+      "title": "Into the cellar",
+      "kind": "exploration",
+      "room_id": "cabin",
+      "available_when": {
+        "type": "flag",
+        "key": "accepted_job",
+        "value": true
+      },
+      "narrator": {
+        "scene_text": "Sal draws back the bolt on the trapdoor. Cold, wet air rises from the dark.",
+        "allowed_facts": [
+          "The trapdoor is unbolted",
+          "The cellar is below it"
+        ],
+        "mood": "tense",
+        "look": {
+          "success": "Wet footprints lead to the trapdoor. None lead away from it.",
+          "failure": "You look around one last time, but nothing new stands out."
+        }
+      },
+      "on_start": [
+        {
+          "type": "set_feature_state",
+          "feature_id": "cellar_trapdoor",
+          "state": "closed"
+        },
+        {
+          "type": "set_objective",
+          "objective_id": "obj_descend",
+          "status": "active"
+        }
+      ],
+      "complete_when": {
+        "type": "feature_state",
+        "feature_id": "cellar_trapdoor",
+        "state": "open"
+      },
+      "on_complete": [
+        {
+          "type": "move_party",
+          "room_id": "demo_cellar"
+        }
+      ],
+      "next": [
+        "b_arrival"
+      ],
+      "hints": [
+        "Open the trapdoor and go down into the cellar."
+      ]
+    },
+    {
+      "id": "b_arrival",
+      "title": "Down the steps",
+      "kind": "exploration",
+      "room_id": "demo_cellar",
+      "narrator": {
+        "scene_text": "You climb down and lift your light. The stair ends in ankle-deep water, black and cold enough to ache. Barrels float against the walls, and ripples spread from somewhere to the east.",
+        "allowed_facts": [
+          "The water is near freezing",
+          "Something croaked to the east",
+          "A wall with a heavy door splits the cellar"
+        ],
+        "secrets": [
+          {
+            "fact": "A sleeping kitchen knife lies on a shelf near the far chest and will spring to life when a fight starts.",
+            "reveal_when": {
+              "type": "mode",
+              "is": "combat"
+            }
+          }
+        ],
+        "mood": "uneasy",
+        "look": {
+          "success": "Ripples spread through a gap to the east, along the south side of the cellar. Something large is moving over there.",
+          "failure": "The dark water gives nothing away. You hear a croak, but cannot place it."
+        }
+      },
+      "complete_when": {
+        "type": "mode",
+        "is": "combat"
+      },
+      "next": [
+        "b_fight"
+      ],
+      "hints": [
+        "Head east along the south side of the cellar."
+      ],
+      "available_when": {
+        "type": "in_room",
+        "room_id": "demo_cellar"
+      },
+      "on_start": [
+        {
+          "type": "set_objective",
+          "objective_id": "obj_clear",
+          "status": "active"
+        }
+      ]
+    },
+    {
+      "id": "b_fight",
+      "title": "Things in the water",
+      "kind": "combat",
+      "room_id": "demo_cellar",
+      "available_when": {
+        "type": "beat",
+        "id": "b_arrival",
+        "status": "complete"
+      },
+      "narrator": {
+        "scene_text": "A giant frog heaves out of the shallows, and behind it a drowned figure in a cellar-keeper's apron wades forward.",
+        "allowed_facts": [
+          "The frog is hungry and angry",
+          "The zombie moves slowly through the water"
+        ],
+        "secrets": [
+          {
+            "fact": "The zombie was Bram, the cabin's keeper, who went down to check the flooding and never came back up.",
+            "reveal_when": {
+              "type": "clue_found",
+              "clue_id": "clue_apron"
+            }
+          }
+        ],
+        "mood": "frantic",
+        "look": {
+          "success": "You pick out every enemy in sight and read how badly hurt each one is.",
+          "failure": "Spray and shadow hide the details. The fight is too fast to follow."
+        }
+      },
+      "complete_when": {
+        "type": "flag",
+        "key": "cellar_cleared"
+      },
+      "on_complete": [
+        {
+          "type": "set_objective",
+          "objective_id": "obj_chest",
+          "status": "active"
+        }
+      ],
+      "next": [
+        "b_chest",
+        "b_door"
+      ],
+      "hints": [
+        "Defeat the creatures in the cellar."
+      ]
+    },
+    {
+      "id": "b_chest",
+      "title": "The cellar keeper's chest",
+      "kind": "discovery",
+      "room_id": "demo_cellar",
+      "optional": true,
+      "available_when": {
+        "type": "flag",
+        "key": "cellar_cleared"
+      },
+      "narrator": {
+        "scene_text": "In the far corner an iron-banded chest sits on a ledge just above the waterline, its lid swollen shut.",
+        "allowed_facts": [
+          "The chest is closed but not locked"
+        ],
+        "look": {
+          "success": "The chest in the northeast corner sits above the waterline, and its clasp is worn from daily use.",
+          "failure": "You see barrels, water and broken shelves. Nothing stands out yet."
+        }
+      },
+      "complete_when": {
+        "type": "clue_found",
+        "clue_id": "clue_ledger"
+      },
+      "hints": [
+        "The cellar keeper would have kept his keys somewhere dry."
+      ]
+    },
+    {
+      "id": "b_door",
+      "title": "The lower door",
+      "kind": "puzzle",
+      "room_id": "demo_cellar",
+      "available_when": {
+        "type": "flag",
+        "key": "cellar_cleared"
+      },
+      "narrator": {
+        "scene_text": "The heavy door in the dividing wall is rimed with frost on this side, as if the cold comes from behind it.",
+        "allowed_facts": [
+          "The door is old oak bound with iron",
+          "Frost covers it even though the rest of the cellar is only wet"
+        ],
+        "secrets": [
+          {
+            "fact": "The iron key from the chest fits this door.",
+            "reveal_when": {
+              "type": "clue_found",
+              "clue_id": "clue_ledger"
+            }
+          },
+          {
+            "fact": "Long scratches on the frame were made from the other side.",
+            "reveal_when": {
+              "type": "clue_found",
+              "clue_id": "clue_scratches"
+            }
+          }
+        ],
+        "look": {
+          "success": "Frost on the lower door is thickest along its frame, where the wood looks scratched.",
+          "failure": "The frost glitters in your light, and you cannot make out anything beneath it."
+        }
+      },
+      "complete_when": {
+        "type": "feature_state",
+        "feature_id": "cellar_door",
+        "state": "open"
+      },
+      "hints": [
+        "The chest in the far corner might hold a key.",
+        "A strong shoulder could force the door, if you don't mind the noise."
+      ],
+      "on_start": [
+        {
+          "type": "set_objective",
+          "objective_id": "obj_door",
+          "status": "active"
+        }
+      ]
+    }
+  ],
+  "npcs": [
+    {
+      "id": "sal_1",
+      "ref": "ferol_sal",
+      "name": "Sal",
+      "role": "The strange host of the cabin, who wants the lower door opened",
+      "attitude": "neutral",
+      "room_id": "cabin",
+      "personality": "patient, proud, coldly amused by the living",
+      "voice": "slow and formal, with old-fashioned words; never raises his voice",
+      "goal": "To have the lower door opened, by any hand that will do it. He hides why.",
+      "knows": [
+        "He has been waiting out the winter here for a long time.",
+        "The cellar flooded when the ice broke.",
+        "He will not go down into the cellar himself."
+      ],
+      "topics": [
+        {
+          "id": "job",
+          "prompt": "Ask about the cellar, basement, job, work, trouble, problem, wrong, help needed",
+          "info": "Welcome, travelers. You may call me Sal. The cellar beneath us flooded in the thaw, and creatures have nested there. Clear them out, open the old lower door, and you shall be paid in gold. Will you go?",
+          "effects": [
+            {
+              "type": "set_flag",
+              "key": "heard_job",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "bram",
+          "prompt": "Ask about Bram, keeper, coat, missing, boots",
+          "available_when": {
+            "type": "flag",
+            "key": "heard_job"
+          },
+          "info": "Bram kept this cabin. He went below three days past and did not return. He was a poor listener, I fear."
+        },
+        {
+          "id": "pay",
+          "prompt": "Ask about pay, reward, gold, money, payment, coin",
+          "available_when": {
+            "type": "flag",
+            "key": "heard_job"
+          },
+          "info": "Fifty gold, and old gold at that. I have little use for it now."
+        },
+        {
+          "id": "accept",
+          "prompt": "Agree to go: accept, yes, yeah, yep, sure, okay, ok, deal, aye, gladly, help, take, we'll, i'll, let's, lets, ready",
+          "available_when": {
+            "type": "flag",
+            "key": "heard_job"
+          },
+          "info": "Splendid. The bolt is drawn. Down you go, and do remember: the lower door. I shall be here. I am very good at waiting.",
+          "effects": [
+            {
+              "type": "set_flag",
+              "key": "accepted_job",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_ledger",
+      "text": "Under a water-stained ledger lies an iron key tagged 'lower door'. The last entry reads: 'The guest upstairs calls himself Sal. At night he whispers to the lower door. His true name is Ferol Sal. Do NOT open it for him, whatever he promises.'",
+      "found_by": {
+        "object_id": "old_chest",
+        "verb": "open",
+        "auto": true
+      },
+      "effects": [
+        {
+          "type": "give_item",
+          "item": "Iron Key"
+        },
+        {
+          "type": "set_flag",
+          "key": "has_key_cellar_door",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "clue_scratches",
+      "text": "Deep, even scratches run down the inside edge of the door frame, as if something with patience and nails has been at it for years.",
+      "found_by": {
+        "object_id": "cellar_door",
+        "skill": "investigation",
+        "dc": 10
+      }
+    },
+    {
+      "id": "clue_apron",
+      "text": "The zombie's apron is stitched with the cabin's mark and the name Bram."
+    }
+  ],
+  "triggers": [
+    {
+      "id": "trg_fight_won",
+      "on": {
+        "event": "combat_end",
+        "match": {
+          "result": "victory"
+        }
+      },
+      "when": {
+        "type": "in_room",
+        "room_id": "demo_cellar"
+      },
+      "effects": [
+        {
+          "type": "set_flag",
+          "key": "cellar_cleared",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "trg_zombie_down",
+      "on": {
+        "event": "death",
+        "match": {
+          "target_id": "zombie_1"
+        }
+      },
+      "effects": [
+        {
+          "type": "reveal_clue",
+          "clue_id": "clue_apron"
+        }
+      ]
+    },
+    {
+      "id": "trg_met_sal",
+      "on": {
+        "event": "dialogue",
+        "match": {
+          "speaker_id": "sal_1"
+        }
+      },
+      "effects": [
+        {
+          "type": "set_flag",
+          "key": "met_sal",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "endings": [
+    {
+      "id": "end_victory",
+      "type": "victory",
+      "when": {
+        "type": "all",
+        "of": [
+          {
+            "type": "flag",
+            "key": "cellar_cleared"
+          },
+          {
+            "type": "feature_state",
+            "feature_id": "cellar_door",
+            "state": "open"
+          }
+        ]
+      },
+      "text": "The lower door groans open on a stair cut into ice, and a breath of air colder than the pass rises to meet you. Far above, in the cabin, someone begins softly to laugh. Whatever waits below has been waiting a long time."
+    },
+    {
+      "id": "end_defeat",
+      "type": "defeat",
+      "when": {
+        "type": "player_dead"
+      },
+      "text": "The meltwater closes over your light, and the cellar keeps its secrets a while longer."
+    }
+  ]
+}

@@ -56,7 +56,7 @@ class Rules:
         elif t == "check":
             self.ability_check(log, actor_id, action["ability"], action.get("skill"),
                                dc=self._feature_dc(action.get("target_id")),
-                               intent=action.get("intent"))
+                               intent=action.get("intent"), target_id=action.get("target_id"))
         else:
             log.reject(actor_id, "unknown_command",
                        f"The rules module does not resolve '{t}' actions.")
@@ -108,13 +108,7 @@ class Rules:
         ac = self.data.ac(self.stats(c))
         if self.effect(c, "Shield of Faith"):
             ac += 2
-        return ac + self.cover_bonus(c)
-
-    def cover_bonus(self, c):
-        """+2 half / +5 three-quarters cover. The combat-flow module puts a
-        temporary "Cover" effect on the target while one attack or save is rolled."""
-        e = self.effect(c, "Cover")
-        return int(e.get("data", {}).get("bonus", 0)) if e else 0
+        return ac
 
     def _feature_dc(self, feature_id):
         for f in self.state.get("map", {}).get("features", []):
@@ -137,14 +131,13 @@ class Rules:
         if ability == "dex" and self.has_condition(target, "restrained"):
             dis.append("restrained")
         extra = "1d4" if self.effect(target, "Bless") else None
-        bonus = self.data.save_bonus(st, ability) + (self.cover_bonus(target) if ability == "dex" else 0)
-        roll, _ = self.dice.d20(bonus, combine_mode(adv, dis), extra)
+        roll, _ = self.dice.d20(self.data.save_bonus(st, ability), combine_mode(adv, dis), extra)
         success = roll["total"] >= dc
         log.emit("saving_throw", actor_id=actor_id, target_id=target_id, ability=ability,
                  dc=dc, roll=roll, success=success, source=source)
         return success
 
-    def ability_check(self, log, actor_id, ability, skill=None, dc=10, intent=None):
+    def ability_check(self, log, actor_id, ability, skill=None, dc=10, intent=None, target_id=None):
         actor = self.get(actor_id)
         st = self.stats(actor)
         if skill and not ability:
@@ -156,8 +149,8 @@ class Rules:
             dis.append("condition")
         roll, _ = self.dice.d20(self.data.check_bonus(st, ability, skill), combine_mode(adv, dis))
         success = roll["total"] >= dc
-        log.emit("ability_check", actor_id=actor_id, ability=ability, skill=skill, dc=dc,
-                 roll=roll, success=success, intent=intent)
+        log.emit("ability_check", actor_id=actor_id, target_id=target_id, ability=ability,
+                 skill=skill, dc=dc, roll=roll, success=success, intent=intent)
         return success
 
     # ================================================================ attacks

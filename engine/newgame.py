@@ -31,14 +31,28 @@ def list_rooms(rooms_dir=ROOMS_DIR):
     return sorted(p.stem for p in Path(rooms_dir).glob("*.json"))
 
 
+def make_enemies(data, room):
+    enemies = []
+    for e in room.get("enemies", []):
+        en = data.new_enemy(e["ref"], e["id"], tuple(e["position"]), e.get("tactic", "melee_rush"))
+        en["ai"]["awake"] = e.get("awake", True)
+        enemies.append(en)
+    return enemies
+
+
 def new_game(data, character, room_id="demo_cellar", allies=None, seed=None, session_id=None,
-             rooms_dir=ROOMS_DIR):
+             rooms_dir=ROOMS_DIR, story_id=None):
     """character: the pregen the player picked. allies: other pregens run by the
     engine (default: the other two)."""
     if character not in data.characters:
         raise KeyError(f"Unknown character {character!r}; choose one of {PREGENS}")
     if allies is None:
         allies = [p for p in PREGENS if p != character and p in data.characters]
+    story = None
+    if story_id:   # a story picks its own first room
+        from .story import begin, load_story
+        story = load_story(story_id)
+        room_id = story["start"]["room_id"]
     room = load_room(room_id, rooms_dir)
     spawn = room.get("party_spawn") or [[1, 1], [2, 1], [1, 2]]
     party = []
@@ -46,18 +60,12 @@ def new_game(data, character, room_id="demo_cellar", allies=None, seed=None, ses
         cell = spawn[i] if i < len(spawn) else spawn[-1]
         party.append(data.new_pc(ref, INSTANCE_IDS.get(ref, f"{ref}_1"),
                                  "player" if i == 0 else "engine_ally", tuple(cell)))
-        party[-1]["size"] = data.stats(ref).get("size", "Medium")
-    enemies = []
-    for e in room.get("enemies", []):
-        en = data.new_enemy(e["ref"], e["id"], tuple(e["position"]), e.get("tactic", "melee_rush"))
-        en["ai"]["awake"] = e.get("awake", True)
-        en["size"] = data.stats(e["ref"]).get("size", "Medium")
-        enemies.append(en)
+    enemies = make_enemies(data, room)
     inventory = []
     for pc in party:
         inventory += data.starting_inventory(pc["ref"], pc["id"])
     seed = seed if seed is not None else uuid.uuid4().int % (2**31)
-    return {
+    state = {
         "schema_version": "1.0.0",
         "session_id": session_id or uuid.uuid4().hex[:12],
         "rules_edition": "srd_5.2.1",
@@ -74,3 +82,6 @@ def new_game(data, character, room_id="demo_cellar", allies=None, seed=None, ses
         "summary": {"text": room.get("summary", ""), "updated_at_turn": 0},
         "recent_events": [],
     }
+    if story:
+        begin(state, story)
+    return state

@@ -1,0 +1,29 @@
+{
+  "room_id": "cabin",
+  "light": "bright",
+  "summary": "The party takes shelter in a lonely cabin below the frozen pass.",
+  "map": {
+    "width": 12,
+    "height": 8,
+    "cell_ft": 5,
+    "terrain": [
+      "############",
+      "#..........#",
+      "#..####....#",
+      "#..........#",
+      "#.~~....~~.#",
+      "#.~~....~~.#",
+      "#..........#",
+      "############"
+    ],
+    "legend": {"~": "difficult"},
+    "features": [
+      {"id": "sal_1", "kind": "npc", "position": {"x": 4, "y": 1}, "notes": "Sal sits very straight behind a rough table. His clothes are fine but long out of fashion, and frost clings to his cuffs despite the fire."},
+      {"id": "cellar_trapdoor", "kind": "exit", "position": {"x": 10, "y": 1}, "state": "locked", "notes": "A heavy oak trapdoor leads down to the cellar. Its edges are damp, and cold air seeps through the boards."},
+      {"id": "hearth", "kind": "light_source", "position": {"x": 1, "y": 1}, "notes": "A low fire burns in the hearth. Wet boots have been left beside it to dry. They are far too big for Sal."}
+    ]
+  },
+  "party_spawn": [[5, 6], [4, 6], [6, 6]],
+  "enemies": [],
+  "flags": {}
+}
