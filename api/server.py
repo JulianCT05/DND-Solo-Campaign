@@ -1,6 +1,6 @@
 """FastAPI endpoints for the DND Solo Play engine (Leena's part).
 
-Run from the repo root:
+Run from the dnd/ folder:
     uvicorn api.server:app --reload
 Then open http://127.0.0.1:8000/docs for the interactive API page.
 
@@ -15,13 +15,6 @@ Endpoints
   GET  /games/{id}/reachable?actor_id=...   cells that creature can move to (GUI highlight)
   POST /games/{id}/save              write the game to disk (also happens after every action)
   POST /games/{id}/load              reload the game from disk
-  PUT  /games/{id}/settings          player options, e.g. {"auto_opportunity_attacks": false}
-
-From Josh's LLM layer (llm/routes.py), mounted below when it's installed:
-  GET  /llm/status                   which model is active, or offline
-  POST /games/{id}/say               {"text": "..."} -> parser -> engine -> narrator
-  POST /games/{id}/act               an action_request from a GUI click, narrated
-  PUT  /games/{id}/summary           store the rolling story summary
 """
 from typing import List, Optional
 
@@ -35,23 +28,13 @@ app = FastAPI(title="DND Solo Play engine", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 service = GameService()
 
-# Josh's LLM routes (/say, /act, /summary, /llm/status) share this same
-# GameService, so typed text and GUI clicks change the same game. They are
-# mounted when his `llm` package is importable from the repo root; until then
-# the engine endpoints below work on their own.
-try:
-    from llm.routes import make_router  # noqa: E402
-except ImportError:
-    make_router = None
-if make_router is not None:
-    app.include_router(make_router(service))
-
 
 class NewGame(BaseModel):
     character: str = "barbarian_orc_berserker"
     room_id: str = "demo_cellar"
     allies: Optional[List[str]] = None
     seed: Optional[int] = None
+    story_id: Optional[str] = None
 
 
 def _call(fn, *args):
@@ -73,6 +56,13 @@ def characters():
     return service.characters()
 
 
+@app.get("/characters/{ref}")
+def character_sheet(ref: str):
+    if ref not in service.data.characters:
+        raise HTTPException(status_code=404, detail=f"No character {ref}")
+    return service.sheet(ref)
+
+
 @app.get("/rooms")
 def rooms():
     return service.rooms()
@@ -80,7 +70,7 @@ def rooms():
 
 @app.post("/games", status_code=201)
 def create_game(body: NewGame):
-    return _call(service.new_game, body.character, body.room_id, body.allies, body.seed)
+    return _call(service.new_game, body.character, body.room_id, body.allies, body.seed, body.story_id)
 
 
 @app.get("/games")
@@ -103,11 +93,6 @@ def reachable(session_id: str, actor_id: str):
     return _call(service.reachable, session_id, actor_id)
 
 
-@app.put("/games/{session_id}/settings")
-def settings(session_id: str, changes: dict = Body(...)):
-    return _call(service.settings, session_id, changes)
-
-
 @app.post("/games/{session_id}/save")
 def save_game(session_id: str):
     return {"saved_to": _call(service.save, session_id)}
@@ -116,3 +101,7 @@ def save_game(session_id: str):
 @app.post("/games/{session_id}/load")
 def load_game(session_id: str):
     return _call(service.load, session_id)
+
+from .dm_routes import router as dm_router
+
+app.include_router(dm_router)
